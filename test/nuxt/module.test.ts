@@ -8,8 +8,7 @@ describe('module', async () => {
     browser: false,
   })
 
-  // Skipped until Task 17 creates the playground app this depends on.
-  it.skip('renders the playground index without error', async () => {
+  it('renders the playground index without error', async () => {
     const html = await $fetch('/')
     expect(html).toContain('<html')
   })

@@ -1,0 +1,56 @@
+import type { TransitionObject, TransitionContext, GlobalHooks, HookResult } from './types'
+
+/** Await any hook result: promise, thenable (GSAP timeline), or undefined. */
+async function settle(result: HookResult): Promise<void> {
+  if (result && typeof (result as any).then === 'function') {
+    await (result as Promise<unknown>)
+  }
+}
+
+export interface Lifecycle {
+  registerHooks: (hooks: GlobalHooks) => void
+  runLeave: (t: TransitionObject, ctx: TransitionContext) => Promise<void>
+  runEnter: (t: TransitionObject, ctx: TransitionContext) => Promise<void>
+  runSync: (t: TransitionObject, ctx: TransitionContext) => Promise<void>
+  runOnce: (t: TransitionObject, ctx: TransitionContext) => Promise<void>
+}
+
+export function createLifecycle(): Lifecycle {
+  const globals: GlobalHooks[] = []
+
+  async function fire(name: keyof GlobalHooks, ctx: TransitionContext) {
+    for (const g of globals) {
+      if (g[name]) await settle(g[name]!(ctx))
+    }
+  }
+
+  return {
+    registerHooks(hooks) { globals.push(hooks) },
+
+    async runLeave(t, ctx) {
+      await fire('before', ctx)
+      if (t.leave) await settle(t.leave(ctx))
+      await fire('afterLeave', ctx)
+    },
+
+    async runEnter(t, ctx) {
+      await fire('beforeEnter', ctx)
+      if (t.enter) await settle(t.enter(ctx))
+      await fire('after', ctx)
+    },
+
+    async runSync(t, ctx) {
+      await fire('before', ctx)
+      await Promise.all([
+        t.leave ? settle(t.leave(ctx)) : Promise.resolve(),
+        t.enter ? settle(t.enter(ctx)) : Promise.resolve(),
+      ])
+      await fire('afterLeave', ctx)
+      await fire('after', ctx)
+    },
+
+    async runOnce(t, ctx) {
+      if (t.once) await settle(t.once(ctx))
+    },
+  }
+}

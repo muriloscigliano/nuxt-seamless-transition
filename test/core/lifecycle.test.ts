@@ -1,0 +1,72 @@
+import { describe, it, expect } from 'vitest'
+import { createLifecycle } from '../../src/core/lifecycle'
+import type { TransitionContext, TransitionObject } from '../../src/core/types'
+
+function ctx(): TransitionContext {
+  return {
+    from: null, to: null,
+    overlay: { el: null, refs: {} },
+    route: { from: { namespace: null, name: null, path: '/' }, to: { namespace: null, name: null, path: '/x' } },
+    trigger: 'router',
+    done() {},
+  }
+}
+
+describe('lifecycle', () => {
+  it('awaits a promise returned from leave', async () => {
+    const lc = createLifecycle()
+    const order: string[] = []
+    const t: TransitionObject = {
+      leave: () => new Promise<void>(r => setTimeout(() => { order.push('leave-done'); r() }, 10)),
+    }
+    await lc.runLeave(t, ctx())
+    order.push('after-runLeave')
+    expect(order).toEqual(['leave-done', 'after-runLeave'])
+  })
+
+  it('awaits a thenable (GSAP-timeline-like) returned from enter', async () => {
+    const lc = createLifecycle()
+    let resolved = false
+    const fakeTimeline = { then: (cb: () => void) => { resolved = true; cb() } }
+    const t: TransitionObject = { enter: () => fakeTimeline as any }
+    await lc.runEnter(t, ctx())
+    expect(resolved).toBe(true)
+  })
+
+  it('tolerates a hook returning nothing', async () => {
+    const lc = createLifecycle()
+    await expect(lc.runLeave({ leave: () => {} }, ctx())).resolves.toBeUndefined()
+    await expect(lc.runLeave({}, ctx())).resolves.toBeUndefined()
+  })
+
+  it('fires global before/afterLeave around leave', async () => {
+    const lc = createLifecycle()
+    const order: string[] = []
+    lc.registerHooks({ before: () => { order.push('g-before') }, afterLeave: () => { order.push('g-afterLeave') } })
+    const t: TransitionObject = { leave: () => { order.push('leave') } }
+    await lc.runLeave(t, ctx())
+    expect(order).toEqual(['g-before', 'leave', 'g-afterLeave'])
+  })
+
+  it('fires global beforeEnter/after around enter', async () => {
+    const lc = createLifecycle()
+    const order: string[] = []
+    lc.registerHooks({ beforeEnter: () => { order.push('g-beforeEnter') }, after: () => { order.push('g-after') } })
+    const t: TransitionObject = { enter: () => { order.push('enter') } }
+    await lc.runEnter(t, ctx())
+    expect(order).toEqual(['g-beforeEnter', 'enter', 'g-after'])
+  })
+
+  it('runs leave and enter concurrently in sync mode via runSync', async () => {
+    const lc = createLifecycle()
+    const order: string[] = []
+    const t: TransitionObject = {
+      sync: true,
+      leave: () => new Promise<void>(r => setTimeout(() => { order.push('leave'); r() }, 20)),
+      enter: () => new Promise<void>(r => setTimeout(() => { order.push('enter'); r() }, 5)),
+    }
+    await lc.runSync(t, ctx())
+    // enter (5ms) finishes before leave (20ms) → proves concurrency
+    expect(order).toEqual(['enter', 'leave'])
+  })
+})

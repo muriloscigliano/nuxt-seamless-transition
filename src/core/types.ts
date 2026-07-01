@@ -45,6 +45,11 @@ export interface TransitionObject {
   enter?: (ctx: TransitionContext) => HookResult
   /** Runs only on the very first client load (no leave). */
   once?: (ctx: TransitionContext) => HookResult
+  /** Per-transition wrappers (Barba-style). Run inside this transition only. */
+  beforeLeave?: (ctx: TransitionContext) => HookResult
+  afterLeave?: (ctx: TransitionContext) => HookResult
+  beforeEnter?: (ctx: TransitionContext) => HookResult
+  afterEnter?: (ctx: TransitionContext) => HookResult
 }
 
 /** Global hooks fired for every navigation regardless of matched transition. */

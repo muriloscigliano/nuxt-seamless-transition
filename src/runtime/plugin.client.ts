@@ -67,6 +67,16 @@ export default defineNuxtPlugin((nuxtApp) => {
     window.addEventListener('popstate', () => { lastTrigger = 'back' }, { capture: true })
   }
 
+  // ---- ONCE (first client load) ----
+  nuxtApp.hook('app:mounted', async () => {
+    const r = router.currentRoute.value
+    const ctx = buildContext(r, r)
+    const t = resolveTransition(registry, ctx)
+    if (t?.once) {
+      try { await lifecycle.runOnce(t, ctx) } catch { /* non-fatal */ }
+    }
+  })
+
   // ---- COVER ----
   router.beforeResolve(async (to, from) => {
     if (!shouldTransition(to, from)) return true

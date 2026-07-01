@@ -57,6 +57,32 @@ describe('lifecycle', () => {
     expect(order).toEqual(['g-beforeEnter', 'enter', 'g-after'])
   })
 
+  it('fires per-transition beforeLeave/afterLeave around leave, inside global before/afterLeave', async () => {
+    const lc = createLifecycle()
+    const order: string[] = []
+    lc.registerHooks({ before: () => { order.push('g-before') }, afterLeave: () => { order.push('g-afterLeave') } })
+    const t: TransitionObject = {
+      beforeLeave: () => { order.push('t-beforeLeave') },
+      leave: () => { order.push('leave') },
+      afterLeave: () => { order.push('t-afterLeave') },
+    }
+    await lc.runLeave(t, ctx())
+    expect(order).toEqual(['g-before', 't-beforeLeave', 'leave', 't-afterLeave', 'g-afterLeave'])
+  })
+
+  it('fires per-transition beforeEnter/afterEnter around enter, inside global beforeEnter/after', async () => {
+    const lc = createLifecycle()
+    const order: string[] = []
+    lc.registerHooks({ beforeEnter: () => { order.push('g-beforeEnter') }, after: () => { order.push('g-after') } })
+    const t: TransitionObject = {
+      beforeEnter: () => { order.push('t-beforeEnter') },
+      enter: () => { order.push('enter') },
+      afterEnter: () => { order.push('t-afterEnter') },
+    }
+    await lc.runEnter(t, ctx())
+    expect(order).toEqual(['g-beforeEnter', 't-beforeEnter', 'enter', 't-afterEnter', 'g-after'])
+  })
+
   it('runs leave and enter concurrently in sync mode via runSync', async () => {
     const lc = createLifecycle()
     const order: string[] = []

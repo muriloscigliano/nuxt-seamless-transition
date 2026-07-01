@@ -69,8 +69,12 @@ export default defineNuxtPlugin((nuxtApp) => {
     return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r())))
   }
 
-  // Track click trigger for context (best-effort).
+  // Track the real click trigger element (best-effort) for ctx.trigger.
   if (typeof window !== 'undefined') {
+    document.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement | null)?.closest('a')
+      lastTrigger = el ?? 'router'
+    }, { capture: true })
     window.addEventListener('popstate', () => { lastTrigger = 'back' }, { capture: true })
   }
 

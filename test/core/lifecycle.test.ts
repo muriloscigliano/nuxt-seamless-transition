@@ -108,6 +108,16 @@ describe('lifecycle', () => {
     expect(order).toEqual(['enter', 't-afterEnter', 'g-after'])
   })
 
+  it('surfaces the original leave error even when a teardown hook also throws', async () => {
+    const lc = createLifecycle()
+    const t: TransitionObject = {
+      leave: () => { throw new Error('original') },
+      afterLeave: () => { throw new Error('teardown') },
+    }
+    // The original animation error must win, not the teardown error.
+    await expect(lc.runLeave(t, ctx())).rejects.toThrow('original')
+  })
+
   it('runs leave and enter concurrently in sync mode via runSync', async () => {
     const lc = createLifecycle()
     const order: string[] = []

@@ -34,9 +34,12 @@ export function createLifecycle(): Lifecycle {
       try {
         if (t.leave) await settle(t.leave(ctx))
       } catch (e) { err = e }
-      // teardown always runs
-      if (t.afterLeave) await settle(t.afterLeave(ctx))
-      await fire('afterLeave', ctx)
+      // Teardown always runs. A throwing teardown must not mask the original
+      // leave error — that's the one the developer needs to see.
+      try {
+        if (t.afterLeave) await settle(t.afterLeave(ctx))
+        await fire('afterLeave', ctx)
+      } catch (teardownErr) { if (!err) err = teardownErr }
       if (err) throw err
     },
 
@@ -47,8 +50,10 @@ export function createLifecycle(): Lifecycle {
       try {
         if (t.enter) await settle(t.enter(ctx))
       } catch (e) { err = e }
-      if (t.afterEnter) await settle(t.afterEnter(ctx))
-      await fire('after', ctx)
+      try {
+        if (t.afterEnter) await settle(t.afterEnter(ctx))
+        await fire('after', ctx)
+      } catch (teardownErr) { if (!err) err = teardownErr }
       if (err) throw err
     },
 

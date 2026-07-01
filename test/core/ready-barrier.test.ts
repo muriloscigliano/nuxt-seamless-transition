@@ -49,19 +49,26 @@ describe('ready barrier', () => {
   it('does not let a previous navigation timer resolve the next barrier early', async () => {
     vi.useFakeTimers()
     const b = createReadyBarrier()
-    // Nav #1: pending cleared quickly, well before its 5000ms timeout.
+    // Nav #1 uses a SHORT timeout (100ms) but resolves early via pending→0.
+    // Its timer's deadline (t=100) must land DURING nav #2 — this is the exact
+    // orphan-timer scenario. (An unfixed barrier leaves that timer armed; when it
+    // fires at t=100 it calls settle() and resolves nav #2's still-pending wait.)
     b.markPending()
-    const p1 = b.waitForReady(5000)
+    const p1 = b.waitForReady(100)
     b.markReady()
-    await p1 // resolves via pending→0
-    // Nav #2 starts later with its own pending that stays pending.
+    await p1 // resolves via pending→0, well before t=100
+
+    // Nav #2 starts immediately with a LONGER timeout and stays pending.
     b.markPending()
     let resolved2 = false
-    const p2 = b.waitForReady(300).then(() => { resolved2 = true })
-    // Advance past nav#1's ORIGINAL 5000ms timeout window but not nav#2's 300ms...
-    await vi.advanceTimersByTimeAsync(299)
-    expect(resolved2).toBe(false) // nav#1's orphan timer must NOT have resolved p2
-    await vi.advanceTimersByTimeAsync(1) // now nav#2's own timeout fires
+    const p2 = b.waitForReady(5000).then(() => { resolved2 = true })
+
+    // Advance past nav #1's orphan deadline (t=100) but nowhere near nav #2's 5000ms.
+    await vi.advanceTimersByTimeAsync(200)
+    expect(resolved2).toBe(false) // nav #1's orphan timer must NOT have resolved p2
+
+    // Nav #2 still resolves on its own timeout.
+    await vi.advanceTimersByTimeAsync(4800)
     await p2
     expect(resolved2).toBe(true)
     vi.useRealTimers()

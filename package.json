@@ -16,11 +16,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/USERNAME/nuxt-seamless-transition.git"
+    "url": "git+https://github.com/muriloscigliano/nuxt-seamless-transition.git"
   },
-  "homepage": "https://github.com/USERNAME/nuxt-seamless-transition#readme",
+  "homepage": "https://github.com/muriloscigliano/nuxt-seamless-transition#readme",
   "bugs": {
-    "url": "https://github.com/USERNAME/nuxt-seamless-transition/issues"
+    "url": "https://github.com/muriloscigliano/nuxt-seamless-transition/issues"
   },
   "type": "module",
   "main": "./dist/module.mjs",

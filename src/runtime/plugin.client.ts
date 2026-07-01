@@ -5,6 +5,7 @@ import type { RouteLocationNormalized } from 'vue-router'
 import { useSeamlessSingleton } from './state.client'
 import { resolveTransition } from '../core/resolver'
 import { shouldTransition as shouldRun } from '../core/guard'
+import { refreshScrollTrigger } from '../core/scrolltrigger'
 import type { TransitionContext, RouteInfo, ResolvedConfig } from '../core/types'
 
 export default defineNuxtPlugin((nuxtApp) => {
@@ -149,8 +150,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       await paint()
 
       // Refresh ScrollTrigger if present (feature-detected, GSAP optional).
-      const ST = (window as any).ScrollTrigger
-      if (ST && typeof ST.refresh === 'function') ST.refresh(true)
+      refreshScrollTrigger(typeof window !== 'undefined' ? (window as any).ScrollTrigger : null)
 
       state.setEntering(); syncStatus()
 

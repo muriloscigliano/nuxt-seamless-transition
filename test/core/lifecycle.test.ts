@@ -8,6 +8,7 @@ function ctx(): TransitionContext {
     overlay: { el: null, refs: {} },
     route: { from: { namespace: null, name: null, path: '/' }, to: { namespace: null, name: null, path: '/x' } },
     trigger: 'router',
+    reducedMotion: false,
     done() {},
   }
 }

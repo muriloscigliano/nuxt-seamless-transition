@@ -37,6 +37,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       overlay: { el: overlay.el, refs: overlay.refs },
       route: { from: routeInfo(from), to: routeInfo(to) },
       trigger: lastTrigger,
+      reducedMotion: reducedMotion(),
       done() {},
     }
   }
@@ -120,10 +121,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     lenis('stop')
 
     try {
-      if (reducedMotion()) {
-        // No motion: still cover instantly to hide the swap.
-        state.setFetching(); syncStatus()
-      } else if (activeTransition.sync) {
+      if (activeTransition.sync) {
         state.setFetching(); syncStatus()
         // sync mode defers both halves to the reveal phase
       } else {
@@ -154,9 +152,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
       state.setEntering(); syncStatus()
 
-      if (reducedMotion()) {
-        // Reveal instantly.
-      } else if (activeTransition?.sync) {
+      if (activeTransition?.sync) {
         await lifecycle.runSync(activeTransition, ctx)
       } else if (activeTransition) {
         await lifecycle.runEnter(activeTransition, ctx)

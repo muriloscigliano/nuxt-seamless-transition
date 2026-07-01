@@ -12,6 +12,7 @@ function ctx(fromNs: string | null, toNs: string | null, toName: string | null =
       to: { namespace: toNs, name: toName, path: '/x' },
     },
     trigger: 'router',
+    reducedMotion: false,
     done() {},
   }
 }

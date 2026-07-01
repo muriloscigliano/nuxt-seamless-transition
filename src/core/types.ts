@@ -28,6 +28,8 @@ export interface TransitionContext {
   }
   route: { from: RouteInfo; to: RouteInfo }
   trigger: HTMLElement | 'router' | 'back' | 'forward'
+  /** True when the user prefers reduced motion; hooks should minimize movement. */
+  reducedMotion: boolean
   done: () => void
 }
 

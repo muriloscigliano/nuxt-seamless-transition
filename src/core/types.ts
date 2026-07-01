@@ -30,6 +30,11 @@ export interface TransitionContext {
   trigger: HTMLElement | 'router' | 'back' | 'forward'
   /** True when the user prefers reduced motion; hooks should minimize movement. */
   reducedMotion: boolean
+  /**
+   * Reserved. The normal contract is to RETURN a promise/GSAP timeline from your
+   * hook and the engine awaits it. `done` exists for future callback-style APIs and
+   * is currently a no-op — do not rely on calling it to signal completion.
+   */
   done: () => void
 }
 

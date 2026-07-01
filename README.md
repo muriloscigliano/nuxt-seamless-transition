@@ -444,4 +444,4 @@ Navigation failures and same-path navigations are guarded and reset cleanly.
 
 ## License
 
-MIT
+MIT © Murilo Scigliano

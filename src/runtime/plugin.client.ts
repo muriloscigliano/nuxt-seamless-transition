@@ -69,6 +69,19 @@ export default defineNuxtPlugin((nuxtApp) => {
     return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r())))
   }
 
+  /** Resolve once the overlay element is bound, or after `timeoutMs` (bounded poll). */
+  function waitForOverlay(timeoutMs: number): Promise<void> {
+    if (overlay.el !== null) return Promise.resolve()
+    return new Promise((resolve) => {
+      const started = performance.now()
+      const tick = () => {
+        if (overlay.el !== null || performance.now() - started >= timeoutMs) resolve()
+        else requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+  }
+
   // Track the real click trigger element (best-effort) for ctx.trigger.
   if (typeof window !== 'undefined') {
     document.addEventListener('click', (e) => {
@@ -81,11 +94,15 @@ export default defineNuxtPlugin((nuxtApp) => {
   // ---- ONCE (first client load) ----
   nuxtApp.hook('app:mounted', async () => {
     const r = router.currentRoute.value
-    const ctx = buildContext(r, r)
-    const t = resolveTransition(registry, ctx)
-    if (t?.once) {
-      try { await lifecycle.runOnce(t, ctx) } catch { /* non-fatal */ }
-    }
+    const t = resolveTransition(registry, buildContext(r, r))
+    if (!t?.once) return
+    // The <SeamlessOverlay> registers its element + slot refs during its own mount,
+    // which can land AFTER app:mounted. Wait until the overlay is bound so the once
+    // hook doesn't fire against an empty ctx.overlay (GSAP "target undefined").
+    await nextTick()
+    await waitForOverlay(cfg.readyTimeout)
+    if (overlay.el === null) return
+    try { await lifecycle.runOnce(t, buildContext(r, r)) } catch { /* non-fatal */ }
   })
 
   // ---- COVER ----

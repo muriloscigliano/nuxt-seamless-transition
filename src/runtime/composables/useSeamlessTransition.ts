@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import type { GlobalHooks } from '../../core/types'
+import { statusToStage } from '../../core/stage'
 import { useSeamlessSingleton } from '../state.client'
 
 export function useSeamlessTransition() {
@@ -9,6 +10,9 @@ export function useSeamlessTransition() {
     /** Reactive current status. */
     status: computed(() => reactiveStatus.value),
     isTransitioning: computed(() => reactiveStatus.value !== 'IDLE'),
+
+    /** Friendly transition stage for driving in-page UI: 'none' | 'leaving' | 'entering'. */
+    stage: computed(() => statusToStage(reactiveStatus.value)),
 
     /** Register global hooks (scroll reset, analytics…). */
     registerHooks(hooks: GlobalHooks) { lifecycle.registerHooks(hooks) },

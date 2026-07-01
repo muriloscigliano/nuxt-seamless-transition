@@ -186,13 +186,17 @@ order — register more general transitions first):
 
 | Field    | Type                                  | Description                                                  |
 | -------- | ------------------------------------- | ----------------------------------------------------------- |
-| `name`   | `string`                              | Optional label, useful for debugging.                       |
-| `from`   | `RuleSide`                            | Match the page you're leaving.                              |
-| `to`     | `RuleSide`                            | Match the page you're entering.                             |
-| `sync`   | `boolean`                             | Run `leave` and `enter` concurrently (see below).           |
-| `leave`  | `(ctx) => HookResult`                 | Animate the cover. Awaited before the route swaps.          |
-| `enter`  | `(ctx) => HookResult`                 | Animate the reveal. Runs after the new page paints.         |
-| `once`   | `(ctx) => HookResult`                 | Runs only on the very first client load (no `leave`).       |
+| `name`        | `string`                         | Optional label. Also **addressable** — e.g. `name: 'self'` (see below). |
+| `from`        | `RuleSide`                       | Match the page you're leaving.                              |
+| `to`          | `RuleSide`                       | Match the page you're entering.                             |
+| `sync`        | `boolean`                        | Run `leave` and `enter` concurrently (see below).           |
+| `leave`       | `(ctx) => HookResult`            | Animate the cover. Awaited before the route swaps.          |
+| `enter`       | `(ctx) => HookResult`            | Animate the reveal. Runs after the new page paints.         |
+| `once`        | `(ctx) => HookResult`            | Runs only on the very first client load (no `leave`).       |
+| `beforeLeave` | `(ctx) => HookResult`            | Per-transition wrapper, awaited just before `leave`.        |
+| `afterLeave`  | `(ctx) => HookResult`            | Per-transition wrapper, awaited just after `leave`.         |
+| `beforeEnter` | `(ctx) => HookResult`            | Per-transition wrapper, awaited just before `enter`.        |
+| `afterEnter`  | `(ctx) => HookResult`            | Per-transition wrapper, awaited just after `enter`.         |
 
 `RuleSide` = `{ namespace?: string | string[]; route?: string | string[]; custom?: (ctx) => boolean }`.
 
@@ -213,6 +217,114 @@ useful for crossfade-style transitions where both halves overlap.
 
 ---
 
+## Barba-parity features
+
+The engine matches Barba.js's ergonomics for the lifecycle features developers reach for
+most. All of the following are optional and additive.
+
+### First-load intro: `once`
+
+`once` runs a single time, on the very first client load — there is no page to leave, so
+only the reveal side plays. Add it to any transition object; the resolver treats a `once`
+on the no-rule default as the catch-all first-load animation.
+
+```ts
+definePageTransition({
+  once: ({ overlay }) => {
+    gsap.set(overlay.refs.panels, { y: '0%' })
+    return gsap.to(overlay.refs.panels, { y: '-100%', duration: 0.6, stagger: 0.06, ease: 'power2.inOut' })
+      .then(() => { gsap.set(overlay.refs.panels, { y: '100%' }) })
+  },
+  leave: (/* ... */) => { /* default cover */ },
+  enter: (/* ... */) => { /* default reveal */ },
+})
+```
+
+### Same-URL navigation: `name: 'self'`
+
+Barba's `self` transition. When a navigation lands on the **same URL** it started from
+(e.g. re-clicking the active nav link), the engine picks the transition named `self` if one
+is registered — instead of the usual no-transition guard. Register it separately from your
+default:
+
+```ts
+definePageTransition({
+  name: 'self',
+  leave: ({ overlay }) => gsap.to(overlay.refs.panels, { y: '50%', duration: 0.2 }),
+  enter: ({ overlay }) => gsap.to(overlay.refs.panels, { y: '100%', duration: 0.2 }),
+})
+```
+
+The `self` transition is **only** used for same-URL navigations — it is never picked by the
+normal specificity scoring for ordinary route changes.
+
+### Per-transition wrapper hooks
+
+Alongside the global hooks (which fire on every navigation), each transition object can
+declare its **own** `beforeLeave` / `afterLeave` / `beforeEnter` / `afterEnter` wrappers.
+They run inside that transition only, nested within the global hooks:
+
+```
+global before → beforeLeave → leave → afterLeave → global afterLeave
+global beforeEnter → beforeEnter → enter → afterEnter → global after
+```
+
+```ts
+definePageTransition({
+  beforeLeave: (ctx) => { /* prep just for this transition */ },
+  leave:       (ctx) => { /* animate cover */ },
+  afterLeave:  (ctx) => { /* cover is down */ },
+  beforeEnter: (ctx) => { /* new page painted */ },
+  enter:       (ctx) => { /* animate reveal */ },
+  afterEnter:  (ctx) => { /* reveal finished */ },
+})
+```
+
+Each wrapper is awaited (return a promise or thenable to hold the sequence).
+
+### Addressable named transitions
+
+Give a transition a `name` and it becomes addressable — `name: 'self'` is the built-in
+special case, but any name works for organizing and looking up reusable transitions.
+
+```ts
+definePageTransition({ name: 'crossfade', sync: true, leave: /* ... */, enter: /* ... */ })
+```
+
+### Accurate click `trigger`
+
+`ctx.trigger` reports **what** initiated the navigation. On a link click it is the clicked
+`<a>` element itself (so you can art-direct based on `data-*` attributes or the target);
+otherwise it is `'router'` for programmatic navigation or `'back'` for browser
+back/forward:
+
+```ts
+definePageTransition({
+  leave: ({ trigger }) => {
+    if (trigger instanceof HTMLElement && trigger.dataset.fast) {
+      // faster cover for links tagged data-fast
+    }
+    // trigger === 'back' | 'router' | HTMLAnchorElement
+  },
+})
+```
+
+### Opt out per route: `seamless: false`
+
+Any page can opt out of transitions entirely — the route swaps instantly with no cover:
+
+```vue
+<!-- pages/instant.vue -->
+<script setup lang="ts">
+definePageMeta({ seamless: false })
+</script>
+```
+
+Navigations **into** a `seamless: false` route skip the transition; everything else keeps
+working normally.
+
+---
+
 ## `useSeamlessTransition` composable
 
 Use it anywhere (plugin, component setup) to read transition state, register global hooks,
@@ -221,12 +333,29 @@ and drive the ready-barrier.
 ```ts
 const {
   status,                  // ComputedRef<'IDLE' | 'LEAVING' | 'FETCHING' | 'ENTERING'>
+  stage,                   // ComputedRef<'none' | 'leaving' | 'entering'>
   isTransitioning,         // ComputedRef<boolean>
   registerHooks,           // (hooks: GlobalHooks) => void
   markTransitionPending,   // () => void
   markTransitionReady,     // () => void
   reset,                   // () => void  (imperative escape hatch)
 } = useSeamlessTransition()
+```
+
+### `stage` — friendly in-page UI state
+
+`stage` is a coarse projection of the 4-state `status` machine, handy for driving in-page UI
+(class bindings, indicators) without matching every internal state. It maps `IDLE → 'none'`,
+`LEAVING`/`FETCHING → 'leaving'`, and `ENTERING → 'entering'`:
+
+```vue
+<script setup lang="ts">
+const { stage } = useSeamlessTransition()
+</script>
+
+<template>
+  <p>transition stage: {{ stage }}</p>
+</template>
 ```
 
 ### Global hooks

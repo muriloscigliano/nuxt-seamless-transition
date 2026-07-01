@@ -29,13 +29,17 @@ export function createLifecycle(): Lifecycle {
 
     async runLeave(t, ctx) {
       await fire('before', ctx)
+      if (t.beforeLeave) await settle(t.beforeLeave(ctx))
       if (t.leave) await settle(t.leave(ctx))
+      if (t.afterLeave) await settle(t.afterLeave(ctx))
       await fire('afterLeave', ctx)
     },
 
     async runEnter(t, ctx) {
       await fire('beforeEnter', ctx)
+      if (t.beforeEnter) await settle(t.beforeEnter(ctx))
       if (t.enter) await settle(t.enter(ctx))
+      if (t.afterEnter) await settle(t.afterEnter(ctx))
       await fire('after', ctx)
     },
 

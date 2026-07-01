@@ -69,4 +69,21 @@ describe('resolveTransition', () => {
     r.add({ name: 'second', to: { namespace: 'project' } })
     expect(resolveTransition(r, ctx('home', 'project'))?.name).toBe('first')
   })
+
+  it('prefers a name:"self" transition when from and to paths are identical', () => {
+    const r = createRegistry()
+    r.add({ name: 'default' })
+    r.add({ name: 'self' })
+    const same: TransitionContext = ctx('home', 'home')
+    same.route.from.path = '/same'
+    same.route.to.path = '/same'
+    expect(resolveTransition(r, same, { selfNavigation: true })?.name).toBe('self')
+  })
+
+  it('ignores the self transition for normal navigations', () => {
+    const r = createRegistry()
+    r.add({ name: 'default' })
+    r.add({ name: 'self' })
+    expect(resolveTransition(r, ctx('home', 'project'))?.name).toBe('default')
+  })
 })

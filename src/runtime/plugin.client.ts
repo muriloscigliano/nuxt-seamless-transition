@@ -46,12 +46,19 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (l && typeof l[action] === 'function') l[action]()
   }
 
+  function optedOut(to: RouteLocationNormalized) {
+    return (to.meta?.seamless as any) === false
+  }
+
   function shouldTransition(to: RouteLocationNormalized, from: RouteLocationNormalized) {
+    const selfExists = registry.list().some(t => t.name === 'self')
     return shouldRun({
       toPath: to.path,
       fromPath: from.path,
       isTransitioning: state.isTransitioning(),
       hasOverlay: overlay.el !== null,
+      optedOut: optedOut(to),
+      allowSelf: selfExists,
     })
   }
 
@@ -62,10 +69,41 @@ export default defineNuxtPlugin((nuxtApp) => {
     return new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r())))
   }
 
-  // Track click trigger for context (best-effort).
+  /** Resolve once the overlay element is bound, or after `timeoutMs` (bounded poll). */
+  function waitForOverlay(timeoutMs: number): Promise<void> {
+    if (overlay.el !== null) return Promise.resolve()
+    return new Promise((resolve) => {
+      const started = performance.now()
+      const tick = () => {
+        if (overlay.el !== null || performance.now() - started >= timeoutMs) resolve()
+        else requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+  }
+
+  // Track the real click trigger element (best-effort) for ctx.trigger.
   if (typeof window !== 'undefined') {
+    document.addEventListener('click', (e) => {
+      const el = (e.target as HTMLElement | null)?.closest('a')
+      lastTrigger = el ?? 'router'
+    }, { capture: true })
     window.addEventListener('popstate', () => { lastTrigger = 'back' }, { capture: true })
   }
+
+  // ---- ONCE (first client load) ----
+  nuxtApp.hook('app:mounted', async () => {
+    const r = router.currentRoute.value
+    const t = resolveTransition(registry, buildContext(r, r))
+    if (!t?.once) return
+    // The <SeamlessOverlay> registers its element + slot refs during its own mount,
+    // which can land AFTER app:mounted. Wait until the overlay is bound so the once
+    // hook doesn't fire against an empty ctx.overlay (GSAP "target undefined").
+    await nextTick()
+    await waitForOverlay(cfg.readyTimeout)
+    if (overlay.el === null) return
+    try { await lifecycle.runOnce(t, buildContext(r, r)) } catch { /* non-fatal */ }
+  })
 
   // ---- COVER ----
   router.beforeResolve(async (to, from) => {
@@ -75,7 +113,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     pending = true
 
     const ctx = buildContext(from, to)
-    activeTransition = resolveTransition(registry, ctx)
+    activeTransition = resolveTransition(registry, ctx, { selfNavigation: to.path === from.path })
     if (!activeTransition) { state.reset(); syncStatus(); pending = false; return true }
 
     lenis('stop')

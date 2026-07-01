@@ -2,17 +2,20 @@
 
 > Barba-style page transition orchestration for Nuxt. **You own the visual; it owns the timing.**
 
-`nuxt-seamless-transition` is a Nuxt 3/4 module that handles the hard part of page
-transitions — the *orchestration* (cover before the route swaps, reveal after the new
-page has painted) — while leaving 100% of the visual design to you via Barba-style
-`leave` / `enter` hooks.
+`nuxt-seamless-transition` is a Nuxt 3/4 module that solves the *hard part* of page
+transitions — the **orchestration**: cover the screen before the route swaps, reveal it
+only after the new page has actually mounted and painted — while leaving **100% of the
+visual** to you via Barba-style `leave` / `enter` hooks.
 
-The module ships a framework-agnostic, fully unit-tested **core** (transition registry,
-`from`/`to` rule resolver with specificity scoring, lifecycle state machine, ready-barrier)
-and a thin **Nuxt adapter** (a client plugin, two composables, and an overlay component).
+It's the engine Barba.js would be if it were built for Nuxt. Vue Router already owns
+navigation, mounting, and prefetching; this module owns only the timing Nuxt makes hard.
 
-**GSAP is the only peer dependency** — and you only need it if your transitions use it.
-There is no Pinia dependency; state is a small self-contained reactive store.
+- **Framework-agnostic core** — transition registry, `from`/`to` rule resolver with
+  specificity scoring, lifecycle state machine, ready-barrier — pure TypeScript, fully
+  unit-tested, zero framework imports.
+- **Thin Nuxt adapter** — a client plugin, two composables, and an overlay component.
+- **GSAP is the only peer dependency**, and only if your transitions use it.
+- **No Pinia.** State is a small self-contained reactive store.
 
 ---
 
@@ -22,11 +25,8 @@ There is no Pinia dependency; state is a small self-contained reactive store.
 npm install nuxt-seamless-transition gsap
 ```
 
-`gsap` is a **peer dependency** (`^3.12.0`). Install it yourself — the module never bundles
-it. You only need GSAP if your transition hooks call GSAP (the typical case); any
-promise- or thenable-returning animation library works.
-
-Add the module to your Nuxt config:
+`gsap` is a peer dependency (`^3.12.0`) — install it yourself; the module never bundles it.
+Any promise/thenable-returning animation library works, but GSAP is the typical choice.
 
 ```ts
 // nuxt.config.ts
@@ -35,39 +35,36 @@ export default defineNuxtConfig({
 })
 ```
 
-The module automatically disables Nuxt's native `pageTransition` and `layoutTransition` —
-it owns transitions now.
+The module automatically disables Nuxt's native `pageTransition` and `layoutTransition`
+(it owns transitions itself).
 
 ---
 
 ## Quick start
 
-### 1. Render the overlay
+Two pieces: **(1)** mount the overlay once at your app root, **(2)** register a transition.
 
-The overlay is the surface your transitions animate. **You own all of its markup.** Drop a
-`<SeamlessOverlay>` into your layout and register the elements you want to animate with the
-slot-provided `register(name, el)` function. Repeated names accumulate into an array
-(e.g. four panels under `'panels'`).
+### 1. Mount `<SeamlessOverlay>` at the app root
+
+The overlay must live **outside `<NuxtPage>`** (in `app.vue` or a persistent layout) so it
+survives navigation. You own the markup inside it — panels, SVG, `<canvas>`, WebGL, anything.
+The wrapper around `<NuxtPage>` must match `contentSelector` (default `#main-content`).
 
 ```vue
-<!-- layouts/default.vue -->
+<!-- app.vue (or layouts/default.vue) -->
 <template>
   <div>
-    <nav>
-      <NuxtLink to="/">Home</NuxtLink>
-      <NuxtLink to="/projects/alpha">Alpha</NuxtLink>
-    </nav>
-
-    <!-- Your page mounts here. The id is required. -->
-    <main id="main-content"><slot /></main>
+    <main id="main-content">
+      <NuxtPage />
+    </main>
 
     <SeamlessOverlay v-slot="{ register }">
+      <!-- ANY markup — this is 100% yours -->
       <div
         v-for="i in 4"
         :key="i"
         :ref="(el) => register('panels', el)"
         class="panel"
-        :style="{ left: `${(i - 1) * 25}%` }"
       />
     </SeamlessOverlay>
   </div>
@@ -75,177 +72,101 @@ slot-provided `register(name, el)` function. Repeated names accumulate into an a
 
 <style>
 .panel {
-  position: fixed;
-  top: 0;
-  width: 25%;
-  height: 100%;
-  background: #d51e33;
-  transform: translateY(100%);
+  position: fixed; top: 0; height: 100%; width: 25%;
+  background: #d51e33; transform: translateY(100%);
 }
+.panel:nth-child(1) { left: 0 }
+.panel:nth-child(2) { left: 25% }
+.panel:nth-child(3) { left: 50% }
+.panel:nth-child(4) { left: 75% }
 </style>
 ```
 
-`<SeamlessOverlay>` is client-only (no hydration mismatch) and renders a fixed,
-full-viewport, `pointer-events: none` scaffold around your slot content. It also reports its
-named refs to the engine so your hooks can reach them via `ctx.overlay.refs`.
+`register(name, el)` collects named refs into `ctx.overlay.refs` for your hooks. Repeated
+names accumulate into an array (e.g. four panels → `refs.panels` is an array of four).
 
-> **Note:** Your page content must live inside an element with `id="main-content"`. The
-> adapter uses it as the `from`/`to` element in the transition context.
+> ⚠️ Two contracts that will silently break the effect if ignored:
+> - **`<SeamlessOverlay>` must be mounted once at the app root**, not inside a page/layout
+>   that unmounts across navigation.
+> - **An element must match `contentSelector`** (default `#main-content`) wrapping
+>   `<NuxtPage>`. If nothing matches, `ctx.from`/`ctx.to` are `null` and you'll get a dev-mode
+>   console warning.
 
-### 2. Tag your pages with a namespace (optional)
+### 2. Register a transition
 
-Namespaces let the resolver art-direct specific routes. Set them via `definePageMeta`:
-
-```vue
-<!-- pages/index.vue -->
-<script setup lang="ts">
-definePageMeta({ seamless: { namespace: 'home' } })
-</script>
-```
-
-```vue
-<!-- pages/projects/[slug].vue -->
-<script setup lang="ts">
-definePageMeta({ seamless: { namespace: 'project' } })
-</script>
-```
-
-### 3. Register your transitions
-
-Call `definePageTransition` inside a **client plugin**. Each hook receives a
-`TransitionContext` and may return a promise or a thenable (a GSAP timeline counts) — the
-engine awaits it before continuing.
+Call `definePageTransition` in a client plugin. Return a GSAP timeline (or any promise) from
+`leave`/`enter` — the engine awaits it. That's the whole contract.
 
 ```ts
 // plugins/transitions.client.ts
 import gsap from 'gsap'
 
 export default defineNuxtPlugin(() => {
-  // Default: panels slide up to cover, then up-and-away to reveal.
   definePageTransition({
     leave: ({ overlay }) => {
-      const panels = overlay.refs.panels
-      gsap.set(panels, { y: '100%' })
-      return gsap.to(panels, { y: '0%', duration: 0.5, stagger: 0.08, ease: 'power2.out' })
+      gsap.set(overlay.refs.panels, { y: '100%' })
+      return gsap.to(overlay.refs.panels, { y: '0%', duration: 0.5, stagger: 0.08, ease: 'power2.out' })
     },
-    enter: ({ overlay }) => {
-      const panels = overlay.refs.panels
-      return gsap.to(panels, { y: '-100%', duration: 0.5, stagger: 0.08, ease: 'power2.in' })
-        .then(() => { gsap.set(panels, { y: '100%' }) })
-    },
+    enter: ({ overlay }) =>
+      gsap.to(overlay.refs.panels, { y: '-100%', duration: 0.5, stagger: 0.08, ease: 'power2.in' })
+        .then(() => gsap.set(overlay.refs.panels, { y: '100%' })),
   })
 })
 ```
 
-That's it. Navigating between any two routes now covers the screen with your panels, swaps
-the page behind them, and reveals.
+That's a complete seamless transition. Everything below is power you opt into.
 
 ---
 
-## Art direction with `from` / `to`
+## Per-route art direction — `from` / `to` rules
 
-`definePageTransition` is Barba-style: you can register many transitions and the engine
-picks the most specific match for each navigation. Each transition may declare a `from`
-and/or `to` rule. Within a rule you can match by `namespace`, `route` (Vue Router route
-name), or a `custom(ctx) => boolean` matcher.
+The Awwwards feature: animate `home → project` differently from `project → project`, with no
+`if/else`. Tag transitions with `from`/`to` rules; the most specific match wins.
 
 ```ts
-// Art-directed: home -> project fades instead of sliding.
 definePageTransition({
   name: 'home-to-project',
   from: { namespace: 'home' },
-  to: { namespace: 'project' },
-  leave: ({ overlay }) => {
-    const panels = overlay.refs.panels
-    gsap.set(panels, { y: '0%', autoAlpha: 0 })
-    return gsap.to(panels, { autoAlpha: 1, duration: 0.4 })
-  },
-  enter: ({ overlay }) => {
-    const panels = overlay.refs.panels
-    return gsap.to(panels, { autoAlpha: 0, duration: 0.4 })
-      .then(() => { gsap.set(panels, { y: '100%' }) })
-  },
+  to:   { namespace: 'project' },
+  leave: ({ overlay }) => gsap.to(overlay.refs.panels, { autoAlpha: 1, duration: 0.4 }),
+  enter: ({ overlay }) => gsap.to(overlay.refs.panels, { autoAlpha: 0, duration: 0.4 }),
 })
 ```
 
-With both transitions registered, `home → project` uses the fade and every other
-navigation falls back to the default slide.
+Namespaces come from route meta:
 
-### Specificity rules
+```ts
+// pages/projects/[slug].vue
+definePageMeta({ seamless: { namespace: 'project' } })
+```
 
-The resolver scores each candidate and picks the highest (ties broken by declaration
-order — register more general transitions first):
+**Rule sides** accept `{ namespace, route, custom }`:
 
-1. A transition with **both** `from` and `to` beats `to`-only beats `from`-only beats a
-   no-rule default.
-2. Within a side, `custom` > `route` > `namespace`.
-3. **All** declared conditions on a matched transition must pass (AND semantics).
-4. `namespace` and `route` accept an array (e.g. `namespace: ['project', 'about']`).
+- `namespace` — string or array, matched against `meta.seamless.namespace`.
+- `route` — string or array, matched against the Vue Router route `name`.
+- `custom(ctx) => boolean` — arbitrary predicate; can read `ctx.trigger`, `ctx.route`, etc.
 
-### Transition object reference
-
-| Field    | Type                                  | Description                                                  |
-| -------- | ------------------------------------- | ----------------------------------------------------------- |
-| `name`        | `string`                         | Optional label. Also **addressable** — e.g. `name: 'self'` (see below). |
-| `from`        | `RuleSide`                       | Match the page you're leaving.                              |
-| `to`          | `RuleSide`                       | Match the page you're entering.                             |
-| `sync`        | `boolean`                        | Run `leave` and `enter` concurrently (see below).           |
-| `leave`       | `(ctx) => HookResult`            | Animate the cover. Awaited before the route swaps.          |
-| `enter`       | `(ctx) => HookResult`            | Animate the reveal. Runs after the new page paints.         |
-| `once`        | `(ctx) => HookResult`            | Runs only on the very first client load (no `leave`).       |
-| `beforeLeave` | `(ctx) => HookResult`            | Per-transition wrapper, awaited just before `leave`.        |
-| `afterLeave`  | `(ctx) => HookResult`            | Per-transition wrapper, awaited just after `leave`.         |
-| `beforeEnter` | `(ctx) => HookResult`            | Per-transition wrapper, awaited just before `enter`.        |
-| `afterEnter`  | `(ctx) => HookResult`            | Per-transition wrapper, awaited just after `enter`.         |
-
-`RuleSide` = `{ namespace?: string | string[]; route?: string | string[]; custom?: (ctx) => boolean }`.
-
-A `HookResult` is `void`, a `Promise`, or any thenable (so a GSAP timeline works directly).
-
-### `sync` mode
-
-By default, `leave` finishes (the cover is fully down) **before** the route swaps and
-`enter` runs. Set `sync: true` to run `leave` and `enter` concurrently at reveal time —
-useful for crossfade-style transitions where both halves overlap.
-
-> **v1 limitation (intentional):** `ctx.from` and `ctx.to` reference the same
-> `#main-content` element because, by the time the reveal fires, the old page has already
-> unmounted. True dual-container `sync` (old and new page coexisting as separate DOM nodes)
-> is not supported in v1 — `sync` transitions animate the **overlay** in a concurrent
-> leave+enter while the page swaps behind it. The `ctx.from`/`ctx.to` fields are kept now so
-> the API is forward-compatible.
+**Resolution (Barba specificity):** `from + to` beats `to`-only beats `from`-only beats a
+no-rule catch-all. Within equal side-shape, `custom` > `route` > `namespace`. Ties break by
+declaration order. All conditions in a matched transition must pass (AND).
 
 ---
 
-## Barba-parity features
+## Transition object reference
 
-The engine matches Barba.js's ergonomics for the lifecycle features developers reach for
-most. All of the following are optional and additive.
+| Field | Type | Purpose |
+|---|---|---|
+| `name` | `string` | Label; also used for `'self'` and named lookups. |
+| `from` / `to` | `RuleSide` | Per-route matching (see above). |
+| `sync` | `boolean` | Run `leave` and `enter` concurrently (overlay-level; see limitations). |
+| `leave(ctx)` | `=> promise` | Cover animation. Return a timeline/promise; the engine awaits it. |
+| `enter(ctx)` | `=> promise` | Reveal animation. |
+| `once(ctx)` | `=> promise` | Runs only on the first client load (intro). |
+| `beforeLeave` / `afterLeave` | `=> promise` | Per-transition wrappers around `leave`. |
+| `beforeEnter` / `afterEnter` | `=> promise` | Per-transition wrappers around `enter`. |
 
-### First-load intro: `once`
-
-`once` runs a single time, on the very first client load — there is no page to leave, so
-only the reveal side plays. Add it to any transition object; the resolver treats a `once`
-on the no-rule default as the catch-all first-load animation.
-
-```ts
-definePageTransition({
-  once: ({ overlay }) => {
-    gsap.set(overlay.refs.panels, { y: '0%' })
-    return gsap.to(overlay.refs.panels, { y: '-100%', duration: 0.6, stagger: 0.06, ease: 'power2.inOut' })
-      .then(() => { gsap.set(overlay.refs.panels, { y: '100%' }) })
-  },
-  leave: (/* ... */) => { /* default cover */ },
-  enter: (/* ... */) => { /* default reveal */ },
-})
-```
-
-### Same-URL navigation: `name: 'self'`
-
-Barba's `self` transition. When a navigation lands on the **same URL** it started from
-(e.g. re-clicking the active nav link), the engine picks the transition named `self` if one
-is registered — instead of the usual no-transition guard. Register it separately from your
-default:
+**Named `self` transition** — a transition named `'self'` runs when you navigate to the URL
+you're already on (e.g. re-clicking the active link):
 
 ```ts
 definePageTransition({
@@ -255,190 +176,224 @@ definePageTransition({
 })
 ```
 
-The `self` transition is **only** used for same-URL navigations — it is never picked by the
-normal specificity scoring for ordinary route changes.
-
-### Per-transition wrapper hooks
-
-Alongside the global hooks (which fire on every navigation), each transition object can
-declare its **own** `beforeLeave` / `afterLeave` / `beforeEnter` / `afterEnter` wrappers.
-They run inside that transition only, nested within the global hooks:
-
-```
-global before → beforeLeave → leave → afterLeave → global afterLeave
-global beforeEnter → beforeEnter → enter → afterEnter → global after
-```
+### The context (`ctx`)
 
 ```ts
-definePageTransition({
-  beforeLeave: (ctx) => { /* prep just for this transition */ },
-  leave:       (ctx) => { /* animate cover */ },
-  afterLeave:  (ctx) => { /* cover is down */ },
-  beforeEnter: (ctx) => { /* new page painted */ },
-  enter:       (ctx) => { /* animate reveal */ },
-  afterEnter:  (ctx) => { /* reveal finished */ },
-})
+interface TransitionContext {
+  from: HTMLElement | null      // the content element (contentSelector) — see limitations
+  to:   HTMLElement | null
+  overlay: {
+    el: HTMLElement | null      // the <SeamlessOverlay> root
+    refs: Record<string, HTMLElement | HTMLElement[]>  // your registered refs
+  }
+  route: { from: RouteInfo; to: RouteInfo }            // { namespace, name, path }
+  trigger: HTMLElement | 'router' | 'back' | 'forward' // the clicked <a>, or a marker
+  reducedMotion: boolean        // honor this to shorten/skip motion (see below)
+  done: () => void              // reserved — return a promise instead
+}
 ```
-
-Each wrapper is awaited (return a promise or thenable to hold the sequence).
-
-### Addressable named transitions
-
-Give a transition a `name` and it becomes addressable — `name: 'self'` is the built-in
-special case, but any name works for organizing and looking up reusable transitions.
-
-```ts
-definePageTransition({ name: 'crossfade', sync: true, leave: /* ... */, enter: /* ... */ })
-```
-
-### Accurate click `trigger`
-
-`ctx.trigger` reports **what** initiated the navigation. On a link click it is the clicked
-`<a>` element itself (so you can art-direct based on `data-*` attributes or the target);
-otherwise it is `'router'` for programmatic navigation or `'back'` for browser
-back/forward:
-
-```ts
-definePageTransition({
-  leave: ({ trigger }) => {
-    if (trigger instanceof HTMLElement && trigger.dataset.fast) {
-      // faster cover for links tagged data-fast
-    }
-    // trigger === 'back' | 'router' | HTMLAnchorElement
-  },
-})
-```
-
-### Opt out per route: `seamless: false`
-
-Any page can opt out of transitions entirely — the route swaps instantly with no cover:
-
-```vue
-<!-- pages/instant.vue -->
-<script setup lang="ts">
-definePageMeta({ seamless: false })
-</script>
-```
-
-Navigations **into** a `seamless: false` route skip the transition; everything else keeps
-working normally.
 
 ---
 
-## `useSeamlessTransition` composable
-
-Use it anywhere (plugin, component setup) to read transition state, register global hooks,
-and drive the ready-barrier.
+## Global hooks & state — `useSeamlessTransition()`
 
 ```ts
 const {
-  status,                  // ComputedRef<'IDLE' | 'LEAVING' | 'FETCHING' | 'ENTERING'>
-  stage,                   // ComputedRef<'none' | 'leaving' | 'entering'>
-  isTransitioning,         // ComputedRef<boolean>
-  registerHooks,           // (hooks: GlobalHooks) => void
-  markTransitionPending,   // () => void
-  markTransitionReady,     // () => void
-  reset,                   // () => void  (imperative escape hatch)
+  status,                  // reactive: 'IDLE' | 'LEAVING' | 'FETCHING' | 'ENTERING'
+  isTransitioning,         // reactive boolean
+  stage,                   // reactive: 'none' | 'leaving' | 'entering' (friendly projection)
+  registerHooks,           // global hooks for every navigation
+  registerScroll,          // hand the module your smooth-scroll instance (see below)
+  markTransitionPending,   // ready-barrier: "my entrance animation is still wiring up"
+  markTransitionReady,     // ready-barrier: "…now it's ready"
+  reset,
 } = useSeamlessTransition()
 ```
 
-### `stage` — friendly in-page UI state
-
-`stage` is a coarse projection of the 4-state `status` machine, handy for driving in-page UI
-(class bindings, indicators) without matching every internal state. It maps `IDLE → 'none'`,
-`LEAVING`/`FETCHING → 'leaving'`, and `ENTERING → 'entering'`:
-
-```vue
-<script setup lang="ts">
-const { stage } = useSeamlessTransition()
-</script>
-
-<template>
-  <p>transition stage: {{ stage }}</p>
-</template>
-```
-
-### Global hooks
-
-Global hooks fire on **every** navigation, around the matched transition — ideal for scroll
-resets, analytics, or pausing media:
+**Global hooks** fire on every navigation regardless of which transition matched — ideal for
+cross-cutting concerns:
 
 ```ts
-const { registerHooks } = useSeamlessTransition()
-
 registerHooks({
-  before:      (ctx) => { /* before leave */ },
-  afterLeave:  (ctx) => { /* cover is down */ },
-  beforeEnter: (ctx) => { /* new page painted, reveal about to start */ },
-  after:       (ctx) => { /* reveal finished */ },
+  before:      (ctx) => { /* analytics, focus mgmt */ },
+  afterLeave:  (ctx) => {},
+  beforeEnter: (ctx) => {},
+  after:       (ctx) => {},
 })
 ```
 
-### The ready-barrier: `markTransitionReady`
-
-A page with slow or async entrance animations can tell the engine to hold the reveal until
-it's wired up — so the cover lifts at exactly the right moment, never too early. Call
-`markTransitionPending()` when the page begins setting up, and `markTransitionReady()` when
-it's done:
+**`stage`** is a friendly projection of the internal state machine for driving in-page UI
+(e.g. fade your navbar while leaving) without learning the four internal states:
 
 ```vue
-<script setup lang="ts">
-const { markTransitionPending, markTransitionReady } = useSeamlessTransition()
-
-markTransitionPending()
-onMounted(async () => {
-  await setupHeavyEntranceAnimations()
-  markTransitionReady()
-})
+<template>
+  <nav :class="{ dimmed: stage !== 'none' }">…</nav>
+</template>
+<script setup>
+const { stage } = useSeamlessTransition()
 </script>
 ```
 
-The barrier is **safety-capped by `readyTimeout`**: if you ever forget to call
-`markTransitionReady`, the reveal proceeds anyway once the timeout elapses, so a missed
-signal can never hang the overlay.
+---
+
+## Smooth scroll (Lenis) integration
+
+Register your Lenis (or any `{ stop, start }`-shaped) instance and the module pauses/resumes
+it around every transition:
+
+```ts
+import Lenis from 'lenis'
+
+const lenis = new Lenis()
+const { registerScroll } = useSeamlessTransition()
+registerScroll(lenis)
+```
+
+If you don't register one, the module falls back to `window.lenis` when present. Disable the
+whole behavior with `seamlessTransition: { lenis: false }`.
+
+**GSAP ScrollTrigger** is refreshed automatically after each swap when
+`window.ScrollTrigger` is present — no wiring needed.
+
+---
+
+## Reduced motion
+
+The module **always covers the swap** — even under `prefers-reduced-motion` — so the raw
+page flip is never visible. What it *doesn't* do is decide how much your animation moves:
+that's yours to honor via `ctx.reducedMotion`.
+
+```ts
+definePageTransition({
+  leave: ({ overlay, reducedMotion }) =>
+    gsap.to(overlay.refs.panels, {
+      y: '0%',
+      duration: reducedMotion ? 0 : 0.5,   // instant, but still covers
+      stagger: reducedMotion ? 0 : 0.08,
+    }),
+})
+```
+
+Disable the behavior with `seamlessTransition: { respectReducedMotion: false }` (then
+`ctx.reducedMotion` is always `false`).
+
+---
+
+## Opting out per route
+
+Skip the transition entirely for specific routes (tab-like sub-nav, filter changes) — the
+page swaps with no cover:
+
+```ts
+definePageMeta({ seamless: false })
+```
+
+---
+
+## Ready-barrier — never reveal too early
+
+For pages whose entrance animations take a beat to wire up, tell the reveal to wait *exactly*
+long enough (capped by `readyTimeout`, so a forgotten signal can never freeze the overlay):
+
+```ts
+const { markTransitionPending, markTransitionReady } = useSeamlessTransition()
+
+onMounted(() => {
+  markTransitionPending()
+  await setupHeavyScrollTriggerScene()
+  markTransitionReady()   // reveal proceeds now (or at readyTimeout, whichever first)
+})
+```
 
 ---
 
 ## Configuration
 
-Configure under the `seamlessTransition` key in `nuxt.config.ts`:
-
 ```ts
 export default defineNuxtConfig({
   modules: ['nuxt-seamless-transition'],
   seamlessTransition: {
-    enabled: true,
-    readyTimeout: 400,
-    scrollUnderCover: true,
-    lenis: false,
-    respectReducedMotion: true,
-    paintStrictness: 'double-raf',
+    enabled: true,                 // master switch
+    readyTimeout: 400,             // ms cap for the ready-barrier
+    scrollUnderCover: true,        // jump to top while covered (not after)
+    lenis: true,                   // auto pause/resume the registered/window Lenis
+    respectReducedMotion: true,    // expose ctx.reducedMotion; SSR-safe
+    paintStrictness: 'double-raf', // 'double-raf' | 'raf-timeout' reveal timing
+    contentSelector: '#main-content', // element wrapping <NuxtPage>
   },
 })
 ```
 
-| Option                 | Type                              | Default        | Description                                                                                                                         |
-| ---------------------- | --------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`              | `boolean`                         | `true`         | Master switch. When `false`, the module installs nothing.                                                                          |
-| `readyTimeout`         | `number`                          | `400`          | Max ms the reveal waits on the ready-barrier before proceeding regardless. Caps any forgotten `markTransitionReady`.               |
-| `scrollUnderCover`     | `boolean`                         | `true`         | Scroll to top *while the cover is down* (and register a `scrollBehavior` so the jump never happens after the transition).          |
-| `lenis`                | `boolean`                         | `true`         | If you use [Lenis](https://github.com/darkroomengineering/lenis), the engine calls `window.lenis.stop()`/`.start()` around swaps.  |
-| `respectReducedMotion` | `boolean`                         | `true`         | When the OS requests reduced motion, skip the animations but still cover/swap/reveal cleanly.                                       |
-| `paintStrictness`      | `'double-raf' \| 'raf-timeout'`   | `'double-raf'` | How aggressively to wait for the new page to paint before revealing. `'double-raf'` is the safe default; `'raf-timeout'` adds a `setTimeout(0)`. |
-
-The resolved public config is type-augmented onto `useRuntimeConfig().public.seamlessTransition`.
+| Option | Default | Description |
+|---|---|---|
+| `enabled` | `true` | Turn the whole module off (restores native transitions). |
+| `readyTimeout` | `400` | Max ms the reveal waits for `markTransitionReady`. |
+| `scrollUnderCover` | `true` | Scroll to top while the overlay covers, via a `scrollBehavior` override. |
+| `lenis` | `true` | Pause/resume the registered smooth-scroll instance during transitions. |
+| `respectReducedMotion` | `true` | Populate `ctx.reducedMotion` from the OS setting (client-side, SSR-safe). |
+| `paintStrictness` | `'double-raf'` | `'double-raf'` (fast) or `'raf-timeout'` (stricter post-paint). |
+| `contentSelector` | `'#main-content'` | CSS selector for the `<NuxtPage>` wrapper → `ctx.from`/`ctx.to`. |
 
 ---
 
 ## How it works
 
-1. **Cover** — on `router.beforeResolve`, the engine runs the matched transition's `leave`
-   hook and holds the route swap until the cover is down.
-2. **Swap** — Nuxt swaps the page behind the cover; scroll resets under the cover.
-3. **Reveal** — on `page:finish`, the engine waits for paint and the ready-barrier, then
-   runs `enter`.
+```
+USER CLICKS <NuxtLink>
+  │
+  ▼  router.beforeResolve   → COVER: await your leave() timeline (holds the swap)
+  │
+  ▼  [Nuxt swaps the page — old unmounts, new mounts]   ← hidden behind the cover
+  │
+  ▼  page:finish            → new component is in the DOM
+  │     • scroll to top (under cover) · nextTick · ready-barrier · double-rAF
+  │     • ScrollTrigger.refresh() if present
+  │     • REVEAL: await your enter() timeline
+  │
+  ▼  PAGE FULLY VISIBLE & INTERACTIVE
+```
 
-Navigation failures and same-path navigations are guarded and reset cleanly.
+Covering happens on `beforeResolve` (which reliably blocks the DOM swap). Revealing happens
+on Nuxt's `page:finish` (the earliest point the new component is genuinely mounted) — **not**
+`router.afterEach`, which fires before the DOM updates. Each navigation carries a token so a
+cover is only ever revealed by its own reveal, even under rapid clicks.
+
+**Robustness built in:** rapid-navigation safety (per-nav token), error/watchdog recovery
+(`router.onError`, `app:error`, and a timeout so a thrown page can't freeze the site under the
+overlay), navigation-failure recovery, a locked `once` phase, and snapshotted overlay refs so
+a mid-transition unmount can't break the reveal.
+
+---
+
+## Limitations & contracts
+
+- **Single content container.** `ctx.from` and `ctx.to` are the *same* live element (the swap
+  happens in place inside `contentSelector`). Classic Barba dual-container crossfades
+  (old + new node visible at once) are not supported — the overlay-cover model is the
+  intended approach. `sync` mode animates the overlay + revealed page concurrently, not a true
+  old↔new crossfade.
+- **Overlay root-mount required.** Mount `<SeamlessOverlay>` once at the app root; if it lives
+  in a layout/page that unmounts across navigation, the reveal can't target it.
+- **`contentSelector` must match** an element wrapping `<NuxtPage>`, or `ctx.from`/`ctx.to` are
+  `null` (with a dev-mode warning).
+- Drive transitions through `pageTransition`, not `layoutTransition` (the module already does).
+  Keep `experimental.viewTransition` off (it conflicts with the GSAP overlay).
+
+---
+
+## Development
+
+```bash
+npm run dev            # run the playground (multiple demo transitions)
+npm run test           # unit + e2e (61 tests)
+npm run test:browser   # Playwright regression test (needs a browser)
+npm run test:types     # vue-tsc
+npm run prepack        # build dist/
+```
+
+The `playground/` app demos: staggered panels, an SVG clip-path iris (`/gallery`, proving the
+any-visual claim), the `once` intro, the `self` transition, the `seamless: false` opt-out
+(`/instant`), and the live `stage` indicator.
 
 ---
 

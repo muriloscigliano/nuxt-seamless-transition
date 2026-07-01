@@ -2,6 +2,26 @@
   "name": "nuxt-seamless-transition",
   "version": "0.0.1",
   "description": "Barba-style page transition orchestration for Nuxt. You own the visual; it owns the timing.",
+  "license": "MIT",
+  "author": "Murilo Scigliano <dev@murilo.design>",
+  "keywords": [
+    "nuxt",
+    "nuxt-module",
+    "page-transition",
+    "gsap",
+    "barba",
+    "animation",
+    "seamless",
+    "router"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/USERNAME/nuxt-seamless-transition.git"
+  },
+  "homepage": "https://github.com/USERNAME/nuxt-seamless-transition#readme",
+  "bugs": {
+    "url": "https://github.com/USERNAME/nuxt-seamless-transition/issues"
+  },
   "type": "module",
   "main": "./dist/module.mjs",
   "types": "./dist/types.d.mts",

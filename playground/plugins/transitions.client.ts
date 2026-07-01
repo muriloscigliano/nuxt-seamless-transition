@@ -44,4 +44,15 @@ export default defineNuxtPlugin(() => {
         .then(() => { gsap.set(panels, { y: '100%' }) })
     },
   })
+
+  // Iris reveal for the gallery (clip-path) — proves the visual is 100% developer-owned.
+  definePageTransition({
+    name: 'iris',
+    to: { namespace: 'gallery' },
+    leave: ({ overlay }) => gsap.fromTo(overlay.refs.shape,
+      { clipPath: 'circle(0% at 50% 50%)' },
+      { clipPath: 'circle(150% at 50% 50%)', duration: 0.6, ease: 'power2.inOut' }),
+    enter: ({ overlay }) => gsap.to(overlay.refs.shape,
+      { clipPath: 'circle(0% at 50% 50%)', duration: 0.6, ease: 'power2.inOut' }),
+  })
 })

@@ -2,7 +2,13 @@ import gsap from 'gsap'
 
 export default defineNuxtPlugin(() => {
   // Default: panels slide up to cover, then up-and-away to reveal.
+  // Also the catch-all `once`: on first client load, sweep the panels away.
   definePageTransition({
+    once: ({ overlay }) => {
+      gsap.set(overlay.refs.panels, { y: '0%' })
+      return gsap.to(overlay.refs.panels, { y: '-100%', duration: 0.6, stagger: 0.06, ease: 'power2.inOut' })
+        .then(() => { gsap.set(overlay.refs.panels, { y: '100%' }) })
+    },
     leave: ({ overlay }) => {
       const panels = overlay.refs.panels
       gsap.set(panels, { y: '100%' })
@@ -13,6 +19,13 @@ export default defineNuxtPlugin(() => {
       return gsap.to(panels, { y: '-100%', duration: 0.5, stagger: 0.08, ease: 'power2.in' })
         .then(() => { gsap.set(panels, { y: '100%' }) })
     },
+  })
+
+  // Same-URL navigation (self): a quick pulse when re-clicking the current route.
+  definePageTransition({
+    name: 'self',
+    leave: ({ overlay }) => gsap.to(overlay.refs.panels, { y: '50%', duration: 0.2 }),
+    enter: ({ overlay }) => gsap.to(overlay.refs.panels, { y: '100%', duration: 0.2 }),
   })
 
   // Art-directed: home -> project fades instead.

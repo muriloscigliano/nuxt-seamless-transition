@@ -4,6 +4,7 @@
       <NuxtLink to="/">Home</NuxtLink>
       <NuxtLink to="/projects/alpha">Alpha</NuxtLink>
       <NuxtLink to="/projects/beta">Beta</NuxtLink>
+      <NuxtLink to="/instant">Instant</NuxtLink>
     </nav>
     <main id="main-content"><slot /></main>
 

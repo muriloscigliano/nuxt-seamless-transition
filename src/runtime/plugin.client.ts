@@ -46,12 +46,19 @@ export default defineNuxtPlugin((nuxtApp) => {
     if (l && typeof l[action] === 'function') l[action]()
   }
 
+  function optedOut(to: RouteLocationNormalized) {
+    return (to.meta?.seamless as any) === false
+  }
+
   function shouldTransition(to: RouteLocationNormalized, from: RouteLocationNormalized) {
+    const selfExists = registry.list().some(t => t.name === 'self')
     return shouldRun({
       toPath: to.path,
       fromPath: from.path,
       isTransitioning: state.isTransitioning(),
       hasOverlay: overlay.el !== null,
+      optedOut: optedOut(to),
+      allowSelf: selfExists,
     })
   }
 
@@ -85,7 +92,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     pending = true
 
     const ctx = buildContext(from, to)
-    activeTransition = resolveTransition(registry, ctx)
+    activeTransition = resolveTransition(registry, ctx, { selfNavigation: to.path === from.path })
     if (!activeTransition) { state.reset(); syncStatus(); pending = false; return true }
 
     lenis('stop')

@@ -9,7 +9,7 @@
     </nav>
     <main id="main-content"><slot /></main>
 
-    <SeamlessOverlay v-slot="{ register }">
+    <UnveilOverlay v-slot="{ register }">
       <div
         v-for="i in 4"
         :key="i"
@@ -17,7 +17,7 @@
         class="panel"
         :style="{ left: `${(i - 1) * 25}%` }"
       />
-    </SeamlessOverlay>
+    </UnveilOverlay>
   </div>
 </template>
 

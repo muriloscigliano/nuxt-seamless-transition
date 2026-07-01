@@ -1,5 +1,5 @@
 <template>
-  <div :ref="setRoot" class="seamless-overlay">
+  <div :ref="setRoot" class="unveil-overlay">
     <slot :register="register" />
   </div>
 </template>
@@ -7,9 +7,9 @@
 <script setup lang="ts">
 import { onBeforeUnmount } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
-import { useSeamlessSingleton } from '../state.client'
+import { useUnveilSingleton } from '../state.client'
 
-const { overlay } = useSeamlessSingleton()
+const { overlay } = useUnveilSingleton()
 
 /** Function ref on the root — fires reliably even under the .client wrapper, unlike a string template ref. */
 function setRoot(el: Element | ComponentPublicInstance | null) {
@@ -33,7 +33,7 @@ onBeforeUnmount(() => { overlay.el = null; overlay.refs = {} })
 </script>
 
 <style>
-.seamless-overlay {
+.unveil-overlay {
   position: fixed;
   inset: 0;
   z-index: 5000;

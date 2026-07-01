@@ -6,7 +6,7 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ seamless: { namespace: 'home' } })
+definePageMeta({ unveil: { namespace: 'home' } })
 
-const { stage } = useSeamlessTransition()
+const { stage } = useUnveil()
 </script>

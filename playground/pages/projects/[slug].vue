@@ -5,5 +5,5 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ seamless: { namespace: 'project' } })
+definePageMeta({ unveil: { namespace: 'project' } })
 </script>

@@ -1,6 +1,6 @@
 export default defineNuxtConfig({
   modules: ['../src/module'],
-  seamlessTransition: {
+  unveil: {
     readyTimeout: 400,
     lenis: false,
   },

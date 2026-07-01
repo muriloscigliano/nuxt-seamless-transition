@@ -14,8 +14,8 @@ export interface ModuleOptions {
 
 export default defineNuxtModule<ModuleOptions>({
   meta: {
-    name: 'nuxt-seamless-transition',
-    configKey: 'seamlessTransition',
+    name: 'nuxt-unveil',
+    configKey: 'unveil',
     compatibility: { nuxt: '>=3.0.0' },
   },
   defaults: {
@@ -36,8 +36,8 @@ export default defineNuxtModule<ModuleOptions>({
     nuxt.options.app.layoutTransition = false
 
     // Publish config to the runtime (must be JSON-serializable).
-    nuxt.options.runtimeConfig.public.seamlessTransition = defu(
-      (nuxt.options.runtimeConfig.public as any).seamlessTransition,
+    nuxt.options.runtimeConfig.public.unveil = defu(
+      (nuxt.options.runtimeConfig.public as any).unveil,
       {
         readyTimeout: options.readyTimeout,
         scrollUnderCover: options.scrollUnderCover,
@@ -49,11 +49,11 @@ export default defineNuxtModule<ModuleOptions>({
     )
 
     addTypeTemplate({
-      filename: 'types/seamless-transition.d.ts',
+      filename: 'types/unveil.d.ts',
       getContents: () => `
 declare module '@nuxt/schema' {
   interface PublicRuntimeConfig {
-    seamlessTransition: {
+    unveil: {
       readyTimeout: number
       scrollUnderCover: boolean
       lenis: boolean
@@ -69,8 +69,8 @@ export {}`,
     addImportsDir(resolve('./runtime/composables'))
 
     addComponent({
-      name: 'SeamlessOverlay',
-      filePath: resolve('./runtime/components/SeamlessOverlay.client.vue'),
+      name: 'UnveilOverlay',
+      filePath: resolve('./runtime/components/UnveilOverlay.client.vue'),
       mode: 'client',
     })
 

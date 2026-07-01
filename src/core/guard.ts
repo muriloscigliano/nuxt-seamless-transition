@@ -3,7 +3,7 @@ export interface GuardInput {
   fromPath: string
   isTransitioning: boolean
   hasOverlay: boolean
-  /** True when the target route sets meta.seamless === false. */
+  /** True when the target route sets meta.unveil === false. */
   optedOut?: boolean
   /** When true, same-path navigation is allowed (a `self` transition exists/handles it). */
   allowSelf?: boolean

@@ -1,14 +1,14 @@
-# nuxt-seamless-transition
+# nuxt-unveil
 
-> Barba-style page transition orchestration for Nuxt. **You own the visual; it owns the timing.**
+> **Unveil your Nuxt pages.** Barba-style page transition orchestration for Nuxt. **You own the visual; it owns the timing.**
 
-`nuxt-seamless-transition` is a Nuxt 3/4 module that solves the *hard part* of page
+**Unveil** (`nuxt-unveil`) is a Nuxt 3/4 module that solves the *hard part* of page
 transitions — the **orchestration**: cover the screen before the route swaps, reveal it
 only after the new page has actually mounted and painted — while leaving **100% of the
 visual** to you via Barba-style `leave` / `enter` hooks.
 
 It's the engine Barba.js would be if it were built for Nuxt. Vue Router already owns
-navigation, mounting, and prefetching; this module owns only the timing Nuxt makes hard.
+navigation, mounting, and prefetching; Unveil owns only the timing Nuxt makes hard.
 
 - **Framework-agnostic core** — transition registry, `from`/`to` rule resolver with
   specificity scoring, lifecycle state machine, ready-barrier — pure TypeScript, fully
@@ -22,7 +22,7 @@ navigation, mounting, and prefetching; this module owns only the timing Nuxt mak
 ## Installation
 
 ```bash
-npm install nuxt-seamless-transition gsap
+npm install nuxt-unveil gsap
 ```
 
 `gsap` is a peer dependency (`^3.12.0`) — install it yourself; the module never bundles it.
@@ -31,7 +31,7 @@ Any promise/thenable-returning animation library works, but GSAP is the typical 
 ```ts
 // nuxt.config.ts
 export default defineNuxtConfig({
-  modules: ['nuxt-seamless-transition'],
+  modules: ['nuxt-unveil'],
 })
 ```
 
@@ -44,7 +44,7 @@ The module automatically disables Nuxt's native `pageTransition` and `layoutTran
 
 Two pieces: **(1)** mount the overlay once at your app root, **(2)** register a transition.
 
-### 1. Mount `<SeamlessOverlay>` at the app root
+### 1. Mount `<UnveilOverlay>` at the app root
 
 The overlay must live **outside `<NuxtPage>`** (in `app.vue` or a persistent layout) so it
 survives navigation. You own the markup inside it — panels, SVG, `<canvas>`, WebGL, anything.
@@ -58,7 +58,7 @@ The wrapper around `<NuxtPage>` must match `contentSelector` (default `#main-con
       <NuxtPage />
     </main>
 
-    <SeamlessOverlay v-slot="{ register }">
+    <UnveilOverlay v-slot="{ register }">
       <!-- ANY markup — this is 100% yours -->
       <div
         v-for="i in 4"
@@ -66,7 +66,7 @@ The wrapper around `<NuxtPage>` must match `contentSelector` (default `#main-con
         :ref="(el) => register('panels', el)"
         class="panel"
       />
-    </SeamlessOverlay>
+    </UnveilOverlay>
   </div>
 </template>
 
@@ -86,7 +86,7 @@ The wrapper around `<NuxtPage>` must match `contentSelector` (default `#main-con
 names accumulate into an array (e.g. four panels → `refs.panels` is an array of four).
 
 > ⚠️ Two contracts that will silently break the effect if ignored:
-> - **`<SeamlessOverlay>` must be mounted once at the app root**, not inside a page/layout
+> - **`<UnveilOverlay>` must be mounted once at the app root**, not inside a page/layout
 >   that unmounts across navigation.
 > - **An element must match `contentSelector`** (default `#main-content`) wrapping
 >   `<NuxtPage>`. If nothing matches, `ctx.from`/`ctx.to` are `null` and you'll get a dev-mode
@@ -114,7 +114,7 @@ export default defineNuxtPlugin(() => {
 })
 ```
 
-That's a complete seamless transition. Everything below is power you opt into.
+That's a complete Unveil transition. Everything below is power you opt into.
 
 ---
 
@@ -137,12 +137,12 @@ Namespaces come from route meta:
 
 ```ts
 // pages/projects/[slug].vue
-definePageMeta({ seamless: { namespace: 'project' } })
+definePageMeta({ unveil: { namespace: 'project' } })
 ```
 
 **Rule sides** accept `{ namespace, route, custom }`:
 
-- `namespace` — string or array, matched against `meta.seamless.namespace`.
+- `namespace` — string or array, matched against `meta.unveil.namespace`.
 - `route` — string or array, matched against the Vue Router route `name`.
 - `custom(ctx) => boolean` — arbitrary predicate; can read `ctx.trigger`, `ctx.route`, etc.
 
@@ -183,7 +183,7 @@ interface TransitionContext {
   from: HTMLElement | null      // the content element (contentSelector) — see limitations
   to:   HTMLElement | null
   overlay: {
-    el: HTMLElement | null      // the <SeamlessOverlay> root
+    el: HTMLElement | null      // the <UnveilOverlay> root
     refs: Record<string, HTMLElement | HTMLElement[]>  // your registered refs
   }
   route: { from: RouteInfo; to: RouteInfo }            // { namespace, name, path }
@@ -195,7 +195,7 @@ interface TransitionContext {
 
 ---
 
-## Global hooks & state — `useSeamlessTransition()`
+## Global hooks & state — `useUnveil()`
 
 ```ts
 const {
@@ -207,7 +207,7 @@ const {
   markTransitionPending,   // ready-barrier: "my entrance animation is still wiring up"
   markTransitionReady,     // ready-barrier: "…now it's ready"
   reset,
-} = useSeamlessTransition()
+} = useUnveil()
 ```
 
 **Global hooks** fire on every navigation regardless of which transition matched — ideal for
@@ -230,7 +230,7 @@ registerHooks({
   <nav :class="{ dimmed: stage !== 'none' }">…</nav>
 </template>
 <script setup>
-const { stage } = useSeamlessTransition()
+const { stage } = useUnveil()
 </script>
 ```
 
@@ -245,12 +245,12 @@ it around every transition:
 import Lenis from 'lenis'
 
 const lenis = new Lenis()
-const { registerScroll } = useSeamlessTransition()
+const { registerScroll } = useUnveil()
 registerScroll(lenis)
 ```
 
 If you don't register one, the module falls back to `window.lenis` when present. Disable the
-whole behavior with `seamlessTransition: { lenis: false }`.
+whole behavior with `unveil: { lenis: false }`.
 
 **GSAP ScrollTrigger** is refreshed automatically after each swap when
 `window.ScrollTrigger` is present — no wiring needed.
@@ -274,7 +274,7 @@ definePageTransition({
 })
 ```
 
-Disable the behavior with `seamlessTransition: { respectReducedMotion: false }` (then
+Disable the behavior with `unveil: { respectReducedMotion: false }` (then
 `ctx.reducedMotion` is always `false`).
 
 ---
@@ -285,7 +285,7 @@ Skip the transition entirely for specific routes (tab-like sub-nav, filter chang
 page swaps with no cover:
 
 ```ts
-definePageMeta({ seamless: false })
+definePageMeta({ unveil: false })
 ```
 
 ---
@@ -296,7 +296,7 @@ For pages whose entrance animations take a beat to wire up, tell the reveal to w
 long enough (capped by `readyTimeout`, so a forgotten signal can never freeze the overlay):
 
 ```ts
-const { markTransitionPending, markTransitionReady } = useSeamlessTransition()
+const { markTransitionPending, markTransitionReady } = useUnveil()
 
 onMounted(() => {
   markTransitionPending()
@@ -311,8 +311,8 @@ onMounted(() => {
 
 ```ts
 export default defineNuxtConfig({
-  modules: ['nuxt-seamless-transition'],
-  seamlessTransition: {
+  modules: ['nuxt-unveil'],
+  unveil: {
     enabled: true,                 // master switch
     readyTimeout: 400,             // ms cap for the ready-barrier
     scrollUnderCover: true,        // jump to top while covered (not after)
@@ -372,7 +372,7 @@ a mid-transition unmount can't break the reveal.
   (old + new node visible at once) are not supported — the overlay-cover model is the
   intended approach. `sync` mode animates the overlay + revealed page concurrently, not a true
   old↔new crossfade.
-- **Overlay root-mount required.** Mount `<SeamlessOverlay>` once at the app root; if it lives
+- **Overlay root-mount required.** Mount `<UnveilOverlay>` once at the app root; if it lives
   in a layout/page that unmounts across navigation, the reveal can't target it.
 - **`contentSelector` must match** an element wrapping `<NuxtPage>`, or `ctx.from`/`ctx.to` are
   `null` (with a dev-mode warning).
@@ -392,7 +392,7 @@ npm run prepack        # build dist/
 ```
 
 The `playground/` app demos: staggered panels, an SVG clip-path iris (`/gallery`, proving the
-any-visual claim), the `once` intro, the `self` transition, the `seamless: false` opt-out
+any-visual claim), the `once` intro, the `self` transition, the `unveil: false` opt-out
 (`/instant`), and the live `stage` indicator.
 
 ---

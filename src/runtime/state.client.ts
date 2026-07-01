@@ -18,12 +18,12 @@ const scroll = createScrollController(() =>
 const reactiveStatus = reactive<{ value: Status }>({ value: 'IDLE' })
 function syncStatus() { reactiveStatus.value = state.status }
 
-/** Reference to the developer's overlay element + named refs, set by SeamlessOverlay. */
+/** Reference to the developer's overlay element + named refs, set by UnveilOverlay. */
 const overlay = reactive<{ el: HTMLElement | null; refs: Record<string, HTMLElement | HTMLElement[]> }>({
   el: null,
   refs: {},
 })
 
-export function useSeamlessSingleton() {
+export function useUnveilSingleton() {
   return { registry, state, barrier, lifecycle, scroll, reactiveStatus, syncStatus, overlay }
 }

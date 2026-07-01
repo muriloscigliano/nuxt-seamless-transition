@@ -6,9 +6,9 @@
     </nav>
     <main id="main-content"><slot /></main>
 
-    <SeamlessOverlay v-slot="{ register }">
+    <UnveilOverlay v-slot="{ register }">
       <div :ref="(el) => register('shape', el)" class="shape-cover" />
-    </SeamlessOverlay>
+    </UnveilOverlay>
   </div>
 </template>
 

@@ -1,10 +1,10 @@
 import { computed } from 'vue'
 import type { GlobalHooks } from '../../core/types'
 import { statusToStage } from '../../core/stage'
-import { useSeamlessSingleton } from '../state.client'
+import { useUnveilSingleton } from '../state.client'
 
-export function useSeamlessTransition() {
-  const { state, barrier, lifecycle, scroll, reactiveStatus } = useSeamlessSingleton()
+export function useUnveil() {
+  const { state, barrier, lifecycle, scroll, reactiveStatus } = useUnveilSingleton()
 
   return {
     /** Reactive current status. */

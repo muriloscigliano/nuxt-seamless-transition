@@ -6,5 +6,5 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ layout: 'shape', seamless: { namespace: 'gallery' } })
+definePageMeta({ layout: 'shape', unveil: { namespace: 'gallery' } })
 </script>

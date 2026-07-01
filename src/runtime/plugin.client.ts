@@ -2,7 +2,7 @@ import { defineNuxtPlugin, useRouter, useRuntimeConfig } from '#app'
 import { nextTick } from 'vue'
 import { isNavigationFailure } from 'vue-router'
 import type { RouteLocationNormalized } from 'vue-router'
-import { useSeamlessSingleton } from './state.client'
+import { useUnveilSingleton } from './state.client'
 import { resolveTransition } from '../core/resolver'
 import { shouldTransition as shouldRun } from '../core/guard'
 import { refreshScrollTrigger } from '../core/scrolltrigger'
@@ -10,8 +10,8 @@ import type { TransitionContext, RouteInfo, ResolvedConfig } from '../core/types
 
 export default defineNuxtPlugin((nuxtApp) => {
   const router = useRouter()
-  const cfg = (useRuntimeConfig().public as any).seamlessTransition as ResolvedConfig
-  const { registry, state, barrier, lifecycle, scroll, syncStatus, overlay } = useSeamlessSingleton()
+  const cfg = (useRuntimeConfig().public as any).unveil as ResolvedConfig
+  const { registry, state, barrier, lifecycle, scroll, syncStatus, overlay } = useUnveilSingleton()
 
   interface ActiveNav {
     id: number
@@ -30,7 +30,7 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   function routeInfo(r: RouteLocationNormalized): RouteInfo {
     return {
-      namespace: (r.meta?.seamless as any)?.namespace ?? null,
+      namespace: (r.meta?.unveil as any)?.namespace ?? null,
       name: (r.name as string) ?? null,
       path: r.path,
     }
@@ -43,9 +43,9 @@ export default defineNuxtPlugin((nuxtApp) => {
       warnedMissingContent = true
       // eslint-disable-next-line no-console
       console.warn(
-        `[seamless] No element matched contentSelector "${cfg.contentSelector}". ` +
+        `[unveil] No element matched contentSelector "${cfg.contentSelector}". ` +
         `ctx.from/ctx.to will be null. Wrap <NuxtPage> in an element matching this selector, ` +
-        `or set seamlessTransition.contentSelector in nuxt.config.`,
+        `or set unveil.contentSelector in nuxt.config.`,
       )
     }
     return el
@@ -71,7 +71,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   }
 
   function optedOut(to: RouteLocationNormalized) {
-    return (to.meta?.seamless as any) === false
+    return (to.meta?.unveil as any) === false
   }
 
   function shouldTransition(to: RouteLocationNormalized, from: RouteLocationNormalized) {
@@ -120,7 +120,7 @@ export default defineNuxtPlugin((nuxtApp) => {
     const r = router.currentRoute.value
     const t = resolveTransition(registry, buildContext(r, r))
     if (!t?.once) return
-    // The <SeamlessOverlay> registers its element + slot refs during its own mount,
+    // The <UnveilOverlay> registers its element + slot refs during its own mount,
     // which can land AFTER app:mounted. Wait until the overlay is bound so the once
     // hook doesn't fire against an empty ctx.overlay (GSAP "target undefined").
     await nextTick()

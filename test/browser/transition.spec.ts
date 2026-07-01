@@ -43,7 +43,7 @@ describe.skipIf(!hasBrowser)('transition (browser)', async () => {
 
     // (a) The overlay root is attached in the client DOM. This is the assertion
     // that would have caught the ref-binding regression: no overlay -> no transition.
-    await page.waitForSelector('.seamless-overlay', { state: 'attached' })
+    await page.waitForSelector('.unveil-overlay', { state: 'attached' })
 
     // (b) Navigating changes the URL and the 4 `.panel` elements exist.
     await page.getByRole('link', { name: 'Alpha' }).click()

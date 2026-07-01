@@ -1,15 +1,20 @@
 <template>
-  <div ref="root" class="seamless-overlay">
+  <div :ref="setRoot" class="seamless-overlay">
     <slot :register="register" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { onBeforeUnmount } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
 import { useSeamlessSingleton } from '../state.client'
 
 const { overlay } = useSeamlessSingleton()
-const root = ref<HTMLElement | null>(null)
+
+/** Function ref on the root — fires reliably even under the .client wrapper, unlike a string template ref. */
+function setRoot(el: Element | ComponentPublicInstance | null) {
+  overlay.el = (el as HTMLElement | null)
+}
 
 /** Collect a named ref. Repeated names accumulate into an array (e.g. multiple panels). */
 function register(name: string, el: HTMLElement | null) {
@@ -24,7 +29,6 @@ function register(name: string, el: HTMLElement | null) {
   }
 }
 
-onMounted(() => { overlay.el = root.value })
 onBeforeUnmount(() => { overlay.el = null; overlay.refs = {} })
 </script>
 

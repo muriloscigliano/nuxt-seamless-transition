@@ -4,7 +4,7 @@ import { statusToStage } from '../../core/stage'
 import { useSeamlessSingleton } from '../state.client'
 
 export function useSeamlessTransition() {
-  const { state, barrier, lifecycle, reactiveStatus } = useSeamlessSingleton()
+  const { state, barrier, lifecycle, scroll, reactiveStatus } = useSeamlessSingleton()
 
   return {
     /** Reactive current status. */
@@ -16,6 +16,9 @@ export function useSeamlessTransition() {
 
     /** Register global hooks (scroll reset, analytics…). */
     registerHooks(hooks: GlobalHooks) { lifecycle.registerHooks(hooks) },
+
+    /** Register your smooth-scroll instance (e.g. Lenis) so transitions pause/resume it. */
+    registerScroll(instance: { stop?: () => void, start?: () => void } | null) { scroll.register(instance) },
 
     /** Pages with slow entrance animations call these so the reveal waits exactly long enough. */
     markTransitionPending() { barrier.markPending() },

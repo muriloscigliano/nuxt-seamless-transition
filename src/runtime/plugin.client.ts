@@ -10,7 +10,7 @@ import type { TransitionContext, RouteInfo, ResolvedConfig } from '../core/types
 export default defineNuxtPlugin((nuxtApp) => {
   const router = useRouter()
   const cfg = (useRuntimeConfig().public as any).seamlessTransition as ResolvedConfig
-  const { registry, state, barrier, lifecycle, syncStatus, overlay } = useSeamlessSingleton()
+  const { registry, state, barrier, lifecycle, scroll, syncStatus, overlay } = useSeamlessSingleton()
 
   let pending = false
   let activeTransition: ReturnType<typeof resolveTransition> = null
@@ -42,8 +42,8 @@ export default defineNuxtPlugin((nuxtApp) => {
 
   function lenis(action: 'stop' | 'start') {
     if (!cfg.lenis) return
-    const l = (window as any).lenis
-    if (l && typeof l[action] === 'function') l[action]()
+    if (action === 'stop') scroll.pause()
+    else scroll.resume()
   }
 
   function optedOut(to: RouteLocationNormalized) {

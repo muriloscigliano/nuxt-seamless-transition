@@ -12,6 +12,7 @@ function ctx(fromNs: string | null, toNs: string | null, toName: string | null =
       to: { namespace: toNs, name: toName, path: '/x' },
     },
     trigger: 'router',
+    reducedMotion: false,
     done() {},
   }
 }
@@ -85,5 +86,27 @@ describe('resolveTransition', () => {
     r.add({ name: 'default' })
     r.add({ name: 'self' })
     expect(resolveTransition(r, ctx('home', 'project'))?.name).toBe('default')
+  })
+
+  it('ranks to-only above from-only per Barba, regardless of declaration order', () => {
+    const r = createRegistry()
+    // from-only declared FIRST (would win a tie on declaration order)
+    r.add({ name: 'from-only', from: { namespace: 'home' } })
+    r.add({ name: 'to-only', to: { namespace: 'project' } })
+    expect(resolveTransition(r, ctx('home', 'project'))?.name).toBe('to-only')
+  })
+
+  it('still ranks from+to above either single side', () => {
+    const r = createRegistry()
+    r.add({ name: 'both', from: { namespace: 'home' }, to: { namespace: 'project' } })
+    r.add({ name: 'to-only', to: { namespace: 'project' } })
+    expect(resolveTransition(r, ctx('home', 'project'))?.name).toBe('both')
+  })
+
+  it('within equal side-shape, more specific condition kind wins', () => {
+    const r = createRegistry()
+    r.add({ name: 'ns', to: { namespace: 'project' } })
+    r.add({ name: 'route', to: { route: 'project-detail' } })
+    expect(resolveTransition(r, ctx('home', 'project', 'project-detail'))?.name).toBe('route')
   })
 })

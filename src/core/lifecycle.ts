@@ -30,17 +30,31 @@ export function createLifecycle(): Lifecycle {
     async runLeave(t, ctx) {
       await fire('before', ctx)
       if (t.beforeLeave) await settle(t.beforeLeave(ctx))
-      if (t.leave) await settle(t.leave(ctx))
-      if (t.afterLeave) await settle(t.afterLeave(ctx))
-      await fire('afterLeave', ctx)
+      let err: unknown = null
+      try {
+        if (t.leave) await settle(t.leave(ctx))
+      } catch (e) { err = e }
+      // Teardown always runs. A throwing teardown must not mask the original
+      // leave error — that's the one the developer needs to see.
+      try {
+        if (t.afterLeave) await settle(t.afterLeave(ctx))
+        await fire('afterLeave', ctx)
+      } catch (teardownErr) { if (!err) err = teardownErr }
+      if (err) throw err
     },
 
     async runEnter(t, ctx) {
       await fire('beforeEnter', ctx)
       if (t.beforeEnter) await settle(t.beforeEnter(ctx))
-      if (t.enter) await settle(t.enter(ctx))
-      if (t.afterEnter) await settle(t.afterEnter(ctx))
-      await fire('after', ctx)
+      let err: unknown = null
+      try {
+        if (t.enter) await settle(t.enter(ctx))
+      } catch (e) { err = e }
+      try {
+        if (t.afterEnter) await settle(t.afterEnter(ctx))
+        await fire('after', ctx)
+      } catch (teardownErr) { if (!err) err = teardownErr }
+      if (err) throw err
     },
 
     async runSync(t, ctx) {

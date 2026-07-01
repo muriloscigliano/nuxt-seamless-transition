@@ -13,8 +13,14 @@ export default defineNuxtPlugin((nuxtApp) => {
   const cfg = (useRuntimeConfig().public as any).seamlessTransition as ResolvedConfig
   const { registry, state, barrier, lifecycle, scroll, syncStatus, overlay } = useSeamlessSingleton()
 
-  let pending = false
-  let activeTransition: ReturnType<typeof resolveTransition> = null
+  interface ActiveNav {
+    id: number
+    transition: ReturnType<typeof resolveTransition>
+    ctx: TransitionContext          // snapshot taken at cover (frozen overlay refs)
+  }
+  let current: ActiveNav | null = null
+  let navSeq = 0
+  let duringOnce = false
   let lastTrigger: TransitionContext['trigger'] = 'router'
 
   const reducedMotion = () =>
@@ -30,13 +36,30 @@ export default defineNuxtPlugin((nuxtApp) => {
     }
   }
 
+  let warnedMissingContent = false
+  function contentEl(): HTMLElement | null {
+    const el = document.querySelector<HTMLElement>(cfg.contentSelector)
+    if (el === null && !warnedMissingContent && import.meta.dev) {
+      warnedMissingContent = true
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[seamless] No element matched contentSelector "${cfg.contentSelector}". ` +
+        `ctx.from/ctx.to will be null. Wrap <NuxtPage> in an element matching this selector, ` +
+        `or set seamlessTransition.contentSelector in nuxt.config.`,
+      )
+    }
+    return el
+  }
+
   function buildContext(from: RouteLocationNormalized, to: RouteLocationNormalized): TransitionContext {
+    const content = contentEl()
     return {
-      from: document.getElementById('main-content'),
-      to: document.getElementById('main-content'),
-      overlay: { el: overlay.el, refs: overlay.refs },
+      from: content,
+      to: content,
+      overlay: { el: overlay.el, refs: { ...overlay.refs } },   // snapshot
       route: { from: routeInfo(from), to: routeInfo(to) },
       trigger: lastTrigger,
+      reducedMotion: reducedMotion(),
       done() {},
     }
   }
@@ -103,45 +126,52 @@ export default defineNuxtPlugin((nuxtApp) => {
     await nextTick()
     await waitForOverlay(cfg.readyTimeout)
     if (overlay.el === null) return
-    try { await lifecycle.runOnce(t, buildContext(r, r)) } catch { /* non-fatal */ }
+    duringOnce = true
+    try { await lifecycle.runOnce(t, buildContext(r, r)) }
+    catch { /* non-fatal */ }
+    finally { duringOnce = false }
   })
 
   // ---- COVER ----
   router.beforeResolve(async (to, from) => {
+    if (duringOnce) return true                 // H3: don't start a nav-transition mid-once
     if (!shouldTransition(to, from)) return true
     if (!state.startLeaving()) return true
     syncStatus()
-    pending = true
 
-    const ctx = buildContext(from, to)
-    activeTransition = resolveTransition(registry, ctx, { selfNavigation: to.path === from.path })
-    if (!activeTransition) { state.reset(); syncStatus(); pending = false; return true }
+    const id = ++navSeq
+    const ctx = buildContext(from, to)          // snapshot overlay {el, refs} now
+    const transition = resolveTransition(registry, ctx, { selfNavigation: to.path === from.path })
+    if (!transition) { state.reset(); syncStatus(); current = null; return true }
+    current = { id, transition, ctx }
 
     lenis('stop')
 
     try {
-      if (reducedMotion()) {
-        // No motion: still cover instantly to hide the swap.
-        state.setFetching(); syncStatus()
-      } else if (activeTransition.sync) {
+      if (transition.sync) {
         state.setFetching(); syncStatus()
         // sync mode defers both halves to the reveal phase
       } else {
-        await lifecycle.runLeave(activeTransition, ctx)
+        await lifecycle.runLeave(transition, ctx)
         state.setFetching(); syncStatus()
       }
     } catch {
       forceReset()
     }
+
+    // Watchdog: if a cover ran but page:finish never reveals within a bound, recover.
+    const watchId = id
+    setTimeout(() => {
+      if (current?.id === watchId && state.status === 'FETCHING') forceReset()
+    }, cfg.readyTimeout + 3000)
+
     return true
   })
 
   // ---- REVEAL ----
   nuxtApp.hook('page:finish', async () => {
-    if (!pending) return
-
-    const to = router.currentRoute.value
-    const ctx = buildContext(to, to)
+    const nav = current
+    if (!nav || state.status !== 'FETCHING') return   // C2: only reveal a cover we started
 
     try {
       if (cfg.scrollUnderCover) window.scrollTo(0, 0)
@@ -154,32 +184,30 @@ export default defineNuxtPlugin((nuxtApp) => {
 
       state.setEntering(); syncStatus()
 
-      if (reducedMotion()) {
-        // Reveal instantly.
-      } else if (activeTransition?.sync) {
-        await lifecycle.runSync(activeTransition, ctx)
-      } else if (activeTransition) {
-        await lifecycle.runEnter(activeTransition, ctx)
+      if (nav.transition?.sync) {
+        await lifecycle.runSync(nav.transition, nav.ctx)
+      } else if (nav.transition) {
+        await lifecycle.runEnter(nav.transition, nav.ctx)
       }
     } catch {
       // fall through to cleanup
     } finally {
-      pending = false
-      activeTransition = null
+      if (current?.id === nav.id) current = null   // only clear if still ours
       lastTrigger = 'router'
       state.finish(); syncStatus()
       lenis('start')
     }
   })
 
-  // ---- FAILURE RECOVERY ----
+  // ---- FAILURE / ERROR RECOVERY ----
   router.afterEach((_to, _from, failure) => {
     if (failure && isNavigationFailure(failure)) forceReset()
   })
+  router.onError(() => forceReset())
+  nuxtApp.hook('app:error', () => forceReset())
 
   function forceReset() {
-    pending = false
-    activeTransition = null
+    current = null
     lastTrigger = 'router'
     state.reset(); syncStatus()
     lenis('start')

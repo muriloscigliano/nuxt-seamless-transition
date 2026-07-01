@@ -8,6 +8,8 @@ export interface ModuleOptions {
   lenis: boolean
   respectReducedMotion: boolean
   paintStrictness: 'double-raf' | 'raf-timeout'
+  /** CSS selector for the element wrapping <NuxtPage>. Exposed to hooks as ctx.from/ctx.to. */
+  contentSelector: string
 }
 
 export default defineNuxtModule<ModuleOptions>({
@@ -23,6 +25,7 @@ export default defineNuxtModule<ModuleOptions>({
     lenis: true,
     respectReducedMotion: true,
     paintStrictness: 'double-raf',
+    contentSelector: '#main-content',
   },
   setup(options, nuxt) {
     if (!options.enabled) return
@@ -41,6 +44,7 @@ export default defineNuxtModule<ModuleOptions>({
         lenis: options.lenis,
         respectReducedMotion: options.respectReducedMotion,
         paintStrictness: options.paintStrictness,
+        contentSelector: options.contentSelector,
       },
     )
 
@@ -55,6 +59,7 @@ declare module '@nuxt/schema' {
       lenis: boolean
       respectReducedMotion: boolean
       paintStrictness: 'double-raf' | 'raf-timeout'
+      contentSelector: string
     }
   }
 }

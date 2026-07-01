@@ -8,6 +8,7 @@ function ctx(): TransitionContext {
     overlay: { el: null, refs: {} },
     route: { from: { namespace: null, name: null, path: '/' }, to: { namespace: null, name: null, path: '/x' } },
     trigger: 'router',
+    reducedMotion: false,
     done() {},
   }
 }
@@ -81,6 +82,40 @@ describe('lifecycle', () => {
     }
     await lc.runEnter(t, ctx())
     expect(order).toEqual(['g-beforeEnter', 't-beforeEnter', 'enter', 't-afterEnter', 'g-after'])
+  })
+
+  it('runs afterLeave (per-transition and global) even when leave throws', async () => {
+    const lc = createLifecycle()
+    const order: string[] = []
+    lc.registerHooks({ afterLeave: () => { order.push('g-afterLeave') } })
+    const t: TransitionObject = {
+      leave: () => { order.push('leave'); throw new Error('boom') },
+      afterLeave: () => { order.push('t-afterLeave') },
+    }
+    await expect(lc.runLeave(t, ctx())).rejects.toThrow('boom')
+    expect(order).toEqual(['leave', 't-afterLeave', 'g-afterLeave'])
+  })
+
+  it('runs after (per-transition afterEnter and global after) even when enter throws', async () => {
+    const lc = createLifecycle()
+    const order: string[] = []
+    lc.registerHooks({ after: () => { order.push('g-after') } })
+    const t: TransitionObject = {
+      enter: () => { order.push('enter'); throw new Error('boom') },
+      afterEnter: () => { order.push('t-afterEnter') },
+    }
+    await expect(lc.runEnter(t, ctx())).rejects.toThrow('boom')
+    expect(order).toEqual(['enter', 't-afterEnter', 'g-after'])
+  })
+
+  it('surfaces the original leave error even when a teardown hook also throws', async () => {
+    const lc = createLifecycle()
+    const t: TransitionObject = {
+      leave: () => { throw new Error('original') },
+      afterLeave: () => { throw new Error('teardown') },
+    }
+    // The original animation error must win, not the teardown error.
+    await expect(lc.runLeave(t, ctx())).rejects.toThrow('original')
   })
 
   it('runs leave and enter concurrently in sync mode via runSync', async () => {

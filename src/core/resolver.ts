@@ -1,21 +1,28 @@
 import type { Registry, IndexedTransition } from './registry'
 import type { RuleSide, RouteInfo, TransitionContext } from './types'
 
-/** Score weights: side presence (from+to vs each) and condition kind. */
-const SIDE_PRESENT = 100        // points for the from side AND for the to side
+/** Score weights: condition kind. */
 const KIND_NAMESPACE = 1
 const KIND_ROUTE = 2
 const KIND_CUSTOM = 4
+
+// Side-shape rank: from+to (3) > to (2) > from (1) > none (0). Primary key.
+function shapeRank(hasFrom: boolean, hasTo: boolean): number {
+  if (hasFrom && hasTo) return 3
+  if (hasTo) return 2
+  if (hasFrom) return 1
+  return 0
+}
 
 function asArray<T>(v: T | T[] | undefined): T[] {
   if (v === undefined) return []
   return Array.isArray(v) ? v : [v]
 }
 
-/** Returns false if any declared condition fails; otherwise the score contribution. */
+/** Returns false if any declared condition fails; else the condition-kind sum for that side. */
 function scoreSide(side: RuleSide | undefined, info: RouteInfo, ctx: TransitionContext): number | false {
   if (!side) return 0
-  let score = SIDE_PRESENT
+  let score = 0
   if (side.namespace !== undefined) {
     const wanted = asArray(side.namespace)
     if (info.namespace === null || !wanted.includes(info.namespace)) return false
@@ -50,17 +57,17 @@ export function resolveTransition(
     if (self) return self
   }
   let best: IndexedTransition | null = null
-  let bestScore = -1
+  let bestKey = -1
   for (const t of registry.list()) {
     if (t.name === 'self') continue // never matched by scoring; only via selfNavigation
     const fromScore = scoreSide(t.from, ctx.route.from, ctx)
     if (fromScore === false) continue
     const toScore = scoreSide(t.to, ctx.route.to, ctx)
     if (toScore === false) continue
-    const total = fromScore + toScore
-    // strictly greater → earlier declaration order wins ties
-    if (total > bestScore) {
-      bestScore = total
+    const shape = shapeRank(t.from !== undefined, t.to !== undefined)
+    const key = shape * 1000 + fromScore + toScore
+    if (key > bestKey) { // strictly greater → earlier declaration wins ties
+      bestKey = key
       best = t
     }
   }

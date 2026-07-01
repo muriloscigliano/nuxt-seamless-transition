@@ -9,8 +9,10 @@ export interface ReadyBarrier {
 export function createReadyBarrier(): ReadyBarrier {
   let pending = 0
   let resolveWait: (() => void) | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
 
   function settle() {
+    if (timer) { clearTimeout(timer); timer = null }
     if (resolveWait) {
       const r = resolveWait
       resolveWait = null
@@ -27,10 +29,13 @@ export function createReadyBarrier(): ReadyBarrier {
     },
     pendingCount() { return pending },
     waitForReady(timeoutMs) {
-      if (pending === 0) { pending = 0; return Promise.resolve() }
+      // A second call supersedes any in-flight wait — resolve the old one first
+      // so its awaiter never hangs, and clear its timer.
+      if (resolveWait) settle()
+      if (pending === 0) return Promise.resolve()
       return new Promise<void>((resolve) => {
         resolveWait = resolve
-        setTimeout(() => settle(), timeoutMs)
+        timer = setTimeout(() => settle(), timeoutMs)
       })
     },
   }

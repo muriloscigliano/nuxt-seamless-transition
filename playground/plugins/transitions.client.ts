@@ -9,14 +9,14 @@ export default defineNuxtPlugin(() => {
       return gsap.to(overlay.refs.panels, { y: '-100%', duration: 0.6, stagger: 0.06, ease: 'power2.inOut' })
         .then(() => { gsap.set(overlay.refs.panels, { y: '100%' }) })
     },
-    leave: ({ overlay }) => {
+    leave: ({ overlay, reducedMotion }) => {
       const panels = overlay.refs.panels
       gsap.set(panels, { y: '100%' })
-      return gsap.to(panels, { y: '0%', duration: 0.5, stagger: 0.08, ease: 'power2.out' })
+      return gsap.to(panels, { y: '0%', duration: reducedMotion ? 0 : 0.5, stagger: reducedMotion ? 0 : 0.08, ease: 'power2.out' })
     },
-    enter: ({ overlay }) => {
+    enter: ({ overlay, reducedMotion }) => {
       const panels = overlay.refs.panels
-      return gsap.to(panels, { y: '-100%', duration: 0.5, stagger: 0.08, ease: 'power2.in' })
+      return gsap.to(panels, { y: '-100%', duration: reducedMotion ? 0 : 0.5, stagger: reducedMotion ? 0 : 0.08, ease: 'power2.in' })
         .then(() => { gsap.set(panels, { y: '100%' }) })
     },
   })

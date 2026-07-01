@@ -36,10 +36,26 @@ export default defineNuxtPlugin((nuxtApp) => {
     }
   }
 
+  let warnedMissingContent = false
+  function contentEl(): HTMLElement | null {
+    const el = document.querySelector<HTMLElement>(cfg.contentSelector)
+    if (el === null && !warnedMissingContent && import.meta.dev) {
+      warnedMissingContent = true
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[seamless] No element matched contentSelector "${cfg.contentSelector}". ` +
+        `ctx.from/ctx.to will be null. Wrap <NuxtPage> in an element matching this selector, ` +
+        `or set seamlessTransition.contentSelector in nuxt.config.`,
+      )
+    }
+    return el
+  }
+
   function buildContext(from: RouteLocationNormalized, to: RouteLocationNormalized): TransitionContext {
+    const content = contentEl()
     return {
-      from: document.getElementById('main-content'),
-      to: document.getElementById('main-content'),
+      from: content,
+      to: content,
       overlay: { el: overlay.el, refs: { ...overlay.refs } },   // snapshot
       route: { from: routeInfo(from), to: routeInfo(to) },
       trigger: lastTrigger,

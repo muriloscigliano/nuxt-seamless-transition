@@ -70,4 +70,5 @@ export interface ResolvedConfig {
   lenis: boolean
   respectReducedMotion: boolean
   paintStrictness: 'double-raf' | 'raf-timeout'
+  contentSelector: string
 }
